@@ -18,10 +18,21 @@ export function Due({ r }: { r: Pick<RepairView, "due" | "zone" | "deadline"> })
   const h = d.hoursLeft!, left = d.overdue ? "Late" : h < 48 ? `${h} ${h === 1 ? "hour" : "hours"} left` : `${Math.floor(h / 24)} days left`;
   return <p className={`due ${d.overdue || h < 48 ? "soon" : ""}`}><strong>{left}.</strong> Due {niceTime(d.due, r.zone)}{d.kind === "extended" && ", the later date you were given"}.</p>;
 }
-export function Shots({ ids, label, token, remove }: { ids: string[]; label: string; token?: string; remove?: (id: string) => void }) {
+export function Shots({ ids, label, token, remove, says }: { ids: string[]; label: string; token?: string; says?: (id: string) => string; remove?: (id: string) => void }) {
   if (!ids.length) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <ul className="shots">{ids.map((id, i) => <li key={id}><a href={photo(id, token)}><img loading="lazy" src={photo(id, token)} alt={`${label}, photo ${i + 1}`} /></a>{remove && <button type="button" className="link" onClick={() => remove(id)}>Remove photo {i + 1}</button>}</li>)}</ul>;
+  return <ul className="shots">{ids.map((id, i) => <li key={id}><a href={photo(id, token)}><img loading="lazy" src={photo(id, token)} alt={`${label}, photo ${i + 1}`} /></a>{says && <small>{says(id)}</small>}{remove && <button type="button" className="link" onClick={() => remove(id)}>Remove photo {i + 1}</button>}</li>)}</ul>;
+}
+
+/** The photos of one problem, before and after. A side with no photo says so. */
+export function Pair({ before, after, dates, label, rooms = [] }: { before: { id: string; room?: string }[]; after: string[]; dates: Record<string, string>; label: string; rooms?: string[] }) {
+  const room = new Map(before.map((b) => [b.id, b.room]));
+  return (
+    <div className="pair">
+      <div><h4>Before</h4>{before.length ? <Shots ids={before.map((b) => b.id)} label={`Before: ${label}`} says={(id) => [room.get(id), dates[id]].filter(Boolean).join(". ")} /> : <p className="quiet">No photo from before the repair.</p>}</div>
+      <div><h4>After</h4>{after.length ? <Shots ids={after} label={`After: ${label}`} says={(id) => dates[id] ?? ""} /> : <p className="quiet">No photo from after the repair.</p>}{after.length > 0 && rooms.length > 1 && <p className="quiet">From one repair that covers {rooms.join(", ")}.</p>}</div>
+    </div>
+  );
 }
 
 export function RepairList({ repairs, showHome }: { repairs: RepairView[]; showHome?: boolean }) {
@@ -93,7 +104,8 @@ function Repair({ r, picked, pick, showHome }: { r: RepairView; picked: boolean;
 export function DoneList({ repairs, showHome }: { repairs: RepairView[]; showHome?: boolean }) {
   const [error, setError] = useState("");
   if (!repairs.length) return null;
-  return <details className="plate"><summary>Done, {repairs.length}</summary><ul className="jobs done">{repairs.map((r) => <li key={r.id}><p><strong>{r.title}</strong>{showHome && `, ${r.home}`}</p><p className="quiet">{r.doneAt && niceTime(r.doneAt, r.zone)}{r.doneBy && `, ${r.doneBy}`}{r.cost !== null && `, ${money(r.cost)}`}</p>{r.note && <p className="quiet">Note: {r.note}</p>}<Shots ids={r.after} label={`After: ${r.title}`} /><button type="button" className="link" onClick={async () => { try { await send(`/api/repairs/${r.id}`, { done: false }, "PATCH"); window.location.reload(); } catch (e) { setError((e as Error).message); } }}>Not done after all</button></li>)}</ul><p role="alert" className="error">{error}</p></details>;
+  return <details className="plate"><summary>Done, {repairs.length}</summary><ul className="jobs done">{repairs.map((r) => <li key={r.id}><p><strong>{r.title}</strong>{showHome && `, ${r.home}`}</p><p className="quiet">{r.doneAt && niceTime(r.doneAt, r.zone)}{r.doneBy && `, ${r.doneBy}`}{r.cost !== null && `, ${money(r.cost)}`}</p>{r.places.length > 0 && <p>{r.places.map((p) => p.name).join(", ")}</p>}{r.places.filter((p) => p.note).map((p) => <p key={p.id} className="quiet">{r.places.length > 1 && `${p.name}: `}{p.note}</p>)}{r.note && <p className="quiet">Note: {r.note}</p>}
+    <Pair before={r.places.flatMap((p) => p.photos.map((id) => ({ id, room: r.places.length > 1 ? p.name : undefined })))} after={r.after} dates={r.dates} label={r.title} /><button type="button" className="link" onClick={async () => { try { await send(`/api/repairs/${r.id}`, { done: false }, "PATCH"); window.location.reload(); } catch (e) { setError((e as Error).message); } }}>Not done after all</button></li>)}</ul><p role="alert" className="error">{error}</p></details>;
 }
 
 export function AddRepair({ homeId }: { homeId: string }) {

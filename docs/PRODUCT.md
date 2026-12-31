@@ -27,7 +27,7 @@ Folder name: `p18-nspireready`. Port 5218, tests 5318.
 3. A walk can be started, answered, photographed and finished with no signal, survives closing the page, and arrives in the account when the signal returns, with nothing lost or doubled.
 4. Two people can answer one walk. The later answer wins and the earlier one is kept in the history.
 5. A finished walk gives repairs by trade, with severity, places, notes and photos. The report shows HUD's wording, what couldn't be checked and what wasn't answered.
-6. The report downloads as a PDF with the photos in it.
+6. The report downloads as a PDF with the photos in it. It counts open and repaired findings separately. A repaired one shows the day, who marked it, and its photos from before and after, or says that there is none.
 7. A helper opens a link without an account and sees only the repairs they were given. The link can be replaced and switched off.
 8. A pasted letter gives suggested checklist items that a person confirms, and correct deadlines in the home's own time zone, also when the clocks change.
 9. On held-back letter lines, our suggestions beat plain word matching.

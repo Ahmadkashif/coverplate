@@ -14,11 +14,14 @@ export type Repair = {
   places: { id: string; name: string; note: string; photos: string[] }[];
 };
 
+/** Findings with the same key are one job. */
+export const keyOf = (f: Pick<Finding, "def" | "trade" | "severity" | "area">) => `${f.def}|${f.trade}|${f.severity}|${f.area}`;
+
 /** The same repair in several rooms becomes one job with a list of rooms. */
 export function repairsFrom(findings: Finding[]): Repair[] {
   const jobs = new Map<string, Repair>();
   for (const f of findings) {
-    const key = `${f.def}|${f.trade}|${f.severity}|${f.area}`;
+    const key = keyOf(f);
     const job = jobs.get(key) ?? { key, def: f.def, item: f.item, title: f.say, fix: f.fix, trade: f.trade, severity: f.severity, likelyFail: f.likelyFail, places: [] };
     // Two questions in one room can lead to the same repair.
     const seen = job.places.find((p) => p.id === f.placeId);

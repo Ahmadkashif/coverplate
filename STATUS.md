@@ -1,6 +1,6 @@
-# Status of Coverplate, 2026-12-31
+# Status of Coverplate, 2027-01-01
 
-110 unit and API tests and 16 browser tests pass. The browser tests ran before usage data was switched off, a change that touches no screen. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, all of it (107 tests then) also ran from a clean copy, where a backup was restored and the Docker image was built, started and asked for a sample.
+126 unit and API tests and 18 browser tests pass from a clean copy. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, a backup was restored and the Docker image was built, started and asked for a sample.
 
 | # | Criterion | State | Proof |
 |---|---|---|---|
@@ -8,8 +8,8 @@
 | 2 | Every checklist item can be reached, and questions fit the home | passed | `engine.test.ts` |
 | 3 | Walk with no signal, nothing lost or doubled | passed | `journey.spec.ts`, "walk a home with no signal". API side: `homes.test.ts` |
 | 4 | Two people on one walk | passed | `homes.test.ts`, "two phones on one walk". `journey.spec.ts`, "a second phone carries on" |
-| 5 | Repairs by trade and a full report | passed | `homes.test.ts`, `engine.test.ts` |
-| 6 | PDF with photos | passed | `homes.test.ts`, "the PDF opens" |
+| 5 | Repairs by trade and a full report that counts open and repaired findings apart | passed | `homes.test.ts`, `engine.test.ts`, `report.test.ts` |
+| 6 | PDF with photos, and each repair from before and after | passed | `report.test.ts` reads the words and pictures inside the PDF. `journey.spec.ts`, "a repair marked as done" |
 | 7 | Helper link, limited to its repairs | passed | `share.test.ts`. `journey.spec.ts`, "walk a home with no signal" |
 | 8 | Letter to deadlines in the home's time zone | passed | `clock.test.ts`, `engine.test.ts`, `homes.test.ts` |
 | 9 | Beats plain word matching on held-back lines | passed | 27 of 31 first against 15. See the README for the caveats |
@@ -36,6 +36,8 @@ Lighthouse on the production build, on this computer, for home, pricing, checkli
 - The rules come from a state's copy of HUD's 2024 form, checked against the April 2026 Federal Register. hud.gov refused our automated requests, so we stopped there. The owner should compare HUD's May 2026 form by hand.
 - The February 1, 2027 date is from the Federal Register and a copy of HUD's notice, not from hud.gov itself.
 - No inspector has reviewed the questions.
+- The day under an after photo is the day it was added. The app can't know when it was taken.
+- Deleting a whole walk or repair still deletes its photos, also for finished repairs.
 - Privacy and terms are drafts. **A lawyer must review both before launch.**
 - The name had a web search, not a trademark search.
 - Stripe and email were tested with stand-ins, not real accounts.

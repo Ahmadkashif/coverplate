@@ -9,7 +9,8 @@ import { Oops } from "../server/errors.ts";
 import { deleteFile, readFile, saveFile } from "../server/files.ts";
 import { assertRoom } from "../server/plans.ts";
 import type { Scoped } from "../server/scoped.ts";
-import { groupBy } from "./words.ts";
+import { photoDates, proofPhotos } from "./found.ts";
+import { FINE_LATER, groupBy } from "./words.ts";
 import type { HandoverIn, HandoverRow, HomeRow, LetterIn, LetterRow, Pack, PhotoRow, RepairRow, WalkIn, WalkRow } from "./types.ts";
 
 /** The part of a workspace these functions need, so tests, the seed script and links can use them too. */
@@ -40,11 +41,14 @@ export function saveWalk(ws: Place, id: string, given: z.infer<typeof WalkIn>, n
       const is = answers.find((a) => answerKey(a.placeId, a.checkId) === answerKey(old.placeId, old.checkId))!;
       if (old.by !== is.by) ws.record("answer.replaced", `${home.name}, ${old.placeId}, ${old.checkId}`, `${old.by}: ${old.state} ${old.note}`.trim(), `${is.by}: ${is.state} ${is.note}`.trim());
     }
+    // Changing an answer can't take the first photo out from under a finished repair.
+    const proof = proofPhotos(ws.data, home.id, walk), had = new Map(answersOf(walk).map((a) => [answerKey(a.placeId, a.checkId), a.photos]));
+    for (const a of answers) if (a.state === "problem") a.photos = [...new Set([...(had.get(answerKey(a.placeId, a.checkId)) ?? []).filter((p) => proof.has(p)), ...a.photos])];
     const wasDone = !!walk.finished_at;
     walk = ws.data.update<WalkRow>("walk", id, { answers: JSON.stringify(answers), finished_at: given.finished ? walk.finished_at ?? now.toISOString() : null });
     if (given.finished) {
       // Photos taken off an answer before finishing are deleted, not just hidden.
-      const kept = new Set(answers.flatMap((x) => x.photos));
+      const kept = new Set([...proof, ...answers.flatMap((x) => x.photos)]);
       for (const p of ws.data.list<PhotoRow>("photo", { where: { walk_id: id }, limit: 10_000 })) if (!kept.has(p.id)) removePhoto(ws, p.id);
       applyWalk(ws, home, walk);
       if (!wasDone) ws.record("walk.finished", home.name);
@@ -61,7 +65,12 @@ function applyWalk(ws: Place, home: HomeRow, walk: WalkRow) {
   for (const r of wanted) {
     const old = known.find((k) => k.key === r.key && (k.status === "open" || k.walk_id === walk.id));
     const facts = { def: r.def, item: r.item, title: r.title, fix: r.fix, severity: r.severity, places: JSON.stringify(r.places) };
-    if (old) { used.add(old.id); ws.data.update("repair", old.id, { ...facts, title: old.title, fix: old.fix }); }
+    if (old) {
+      used.add(old.id);
+      const had = new Set(placesOf(old).map((x) => x.id)), now = ws.data.update<RepairRow>("repair", old.id, { ...facts, title: old.title, fix: old.fix });
+      // Done in the kitchen says nothing about a bedroom that was added later.
+      if (r.places.some((x) => !had.has(x.id))) finishRepair(ws, now, false);
+    }
     else used.add(ws.data.insert<RepairRow>("repair", { ...facts, home_id: home.id, walk_id: walk.id, key: r.key, trade: r.trade }).id);
   }
   const answers = new Map(answersOf(walk).map((a) => [answerKey(a.placeId, a.checkId), a]));
@@ -76,7 +85,7 @@ function applyWalk(ws: Place, home: HomeRow, walk: WalkRow) {
       const seen = asking.map((c) => answers.get(answerKey(p.id, c))).filter((a) => a !== undefined);
       return seen.length > 0 && seen.every((a) => a.state === "ok" || a.state === "none");
     });
-    if (fine) finishRepair(ws, k, true, `Fine on the walk of ${walk.walked_on}`);
+    if (fine) finishRepair(ws, k, true, `${FINE_LATER}${walk.walked_on}`);
   }
 }
 
@@ -110,6 +119,12 @@ export async function addPhoto(ws: Place, id: string, file: File, to: { homeId: 
   if (n >= most) throw new Oops(409, `There are already ${most} photos here.`);
   const saved = await saveFile(ws.id, ws.userId, file);
   return ws.data.insert<PhotoRow>("photo", { id, home_id: to.homeId, walk_id: to.walkId, repair_id: to.repairId, file_id: saved.id, created_by: ws.userName });
+}
+/** What a person may do: a photo of a finished repair stays until the repair is opened again. */
+export function takePhotoOff(ws: Place, id: string) {
+  const p = ws.data.get<PhotoRow>("photo", id, "That photo"), walk = p.walk_id ? ws.data.find<WalkRow>("walk", p.walk_id) : undefined;
+  if (proofPhotos(ws.data, p.home_id, walk).has(id)) throw new Oops(409, "This photo belongs to a repair that is marked as done, so it stays. To remove it, open the repair again first.", "repair_done");
+  removePhoto(ws, id);
 }
 export function removePhoto(ws: Place, id: string) {
   const p = ws.data.remove<PhotoRow>("photo", id, "That photo");
@@ -203,18 +218,21 @@ export const jobPhotos = (jobs: JobView[]) => new Set(jobs.flatMap((j) => [...j.
 
 // Lists for screens
 
-export type RepairView = Omit<JobView, "address"> & { homeId: string; trade: RepairRow["trade"]; cost: number | null; doneBy: string | null; doneAt: string | null; helper: { id: string; name: string } | null; deadline: ReturnType<typeof dueOf>; fromLetter: boolean };
+export type RepairView = Omit<JobView, "address"> & { homeId: string; trade: RepairRow["trade"]; cost: number | null; doneBy: string | null; doneAt: string | null; helper: { id: string; name: string } | null; deadline: ReturnType<typeof dueOf>; fromLetter: boolean; dates: Record<string, string> };
 /** Repairs as the owner sees them, most urgent first. */
 export function repairViews(data: Scoped, homeId?: string, now = new Date()): RepairView[] {
   const homes = new Map(data.list<HomeRow>("home").map((h) => [h.id, h]));
   const letters = new Map(data.list<LetterRow>("letter", { limit: 5000 }).map((l) => [l.id, l]));
   const helpers = new Map(data.list<HandoverRow>("handover", { limit: 5000 }).map((h) => [h.id, h.name]));
-  const after = groupBy(data.list<PhotoRow>("photo", { limit: 100_000 }).filter((p) => p.repair_id), (p) => p.repair_id!);
+  const photos = data.list<PhotoRow>("photo", { where: homeId ? { home_id: homeId } : {}, limit: 100_000 }), byId = new Map(photos.map((p) => [p.id, p]));
+  const walks = new Map(data.list<WalkRow>("walk", { where: homeId ? { home_id: homeId } : {}, limit: 10_000 }).map((w) => [w.id, w]));
+  const after = groupBy(photos.filter((p) => p.repair_id), (p) => p.repair_id!);
   return data.list<RepairRow>("repair", { where: homeId ? { home_id: homeId } : {}, limit: 10_000 }).filter((r) => homeId || !homes.get(r.home_id)?.archived_at).map((r) => {
     const home = homes.get(r.home_id)!, d = dueOf(r, letters.get(r.letter_id ?? ""), home, now);
     return {
       id: r.id, title: r.title, fix: r.fix, item: r.item, severity: r.severity, done: r.status === "done", note: r.note, home: home.name, homeId: home.id, places: placesOf(r), after: (after.get(r.id) ?? []).map((p) => p.id), due: d?.due ?? null, zone: home.zone,
       trade: r.trade, cost: r.cost_cents, doneBy: r.done_by, doneAt: r.done_at, helper: r.handover_id ? { id: r.handover_id, name: helpers.get(r.handover_id) ?? "" } : null, deadline: d, fromLetter: !!r.letter_id,
+      dates: photoDates([...placesOf(r).flatMap((p) => p.photos), ...(after.get(r.id) ?? []).map((p) => p.id)].map((i) => byId.get(i)).filter((p) => p !== undefined), walks, home.zone),
     };
   }).sort((a, b) => Number(!a.due) - Number(!b.due) || (a.due ?? "").localeCompare(b.due ?? "") || RANK[a.severity] - RANK[b.severity] || a.title.localeCompare(b.title));
 }
