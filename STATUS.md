@@ -1,6 +1,6 @@
 # Status of Coverplate, 2027-01-01
 
-129 unit and API tests and 18 browser tests pass from a clean copy. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, a backup was restored and the Docker image was built, started and asked for a sample.
+132 unit and API tests and 18 browser tests pass from a clean copy. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, a backup was restored and the Docker image was built, started and asked for a sample.
 
 | # | Criterion | State | Proof |
 |---|---|---|---|
@@ -37,7 +37,7 @@ Lighthouse on the production build, on this computer, for home, pricing, checkli
 - The February 1, 2027 date is from the Federal Register and a copy of HUD's notice, not from hud.gov itself.
 - No inspector has reviewed the questions.
 - The day under an after photo is the day it was added. The app can't know when it was taken.
-- Deleting a whole walk or repair still deletes its photos, also for finished repairs.
+- Deleting a walk keeps the photos of finished repairs. They go when the repair or the home is deleted, or when an owner removes one. An older backup still has them.
 - Privacy and terms are drafts. **A lawyer must review both before launch.**
 - The name had a web search, not a trademark search.
 - Stripe and email were tested with stand-ins, not real accounts.

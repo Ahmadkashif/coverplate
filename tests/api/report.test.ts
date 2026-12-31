@@ -2,14 +2,16 @@ import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 import { expect, test, vi } from "vitest";
+import type { Answer } from "@/engine/index";
 import { reportOf } from "@/product/found";
 import { repairViews } from "@/product/homes";
 import { reportPdf } from "@/product/report";
 import { seedSample } from "@/product/seed";
 import type { HomeRow, RepairRow, WalkRow } from "@/product/types";
+import { history } from "@/server/audit";
 import { scoped } from "@/server/scoped";
 import { join, type Person, signUp } from "./helpers";
-import { addHome, allFine, answer, jpg, oneBad, photoForm, putWalk, uuid, walked } from "./made";
+import { addHome, allFine, answer, jpg, oneBad, photoForm, putWalk, rows, uuid, walked } from "./made";
 
 /** The words in a PDF of ours, and the pictures in it. The built-in letters are written as hex. */
 async function read(bytes: Uint8Array | ArrayBuffer) {
@@ -146,6 +148,26 @@ test("the photos of a finished repair stay until it is opened again", async () =
   // Opened again: both can go.
   await o.ok("PATCH", `/api/repairs/${repairId}`, { done: false });
   for (const id of [after, photoId]) expect((await m.call("DELETE", `/api/photos/${id}`)).status).toBe(200);
+});
+
+test("an owner can remove a photo of a finished repair for good, and history says so", async () => {
+  const o = await signUp(), m = await join(o), { walkId, homeId, photoId, repairId } = await walked(o);
+  const after = (await o.ok("POST", `/api/repairs/${repairId}/photos`, photoForm())).photo.id as string;
+  await o.ok("PATCH", `/api/repairs/${repairId}`, { done: true });
+  const stale = (await o.ok("GET", `/api/walks/${walkId}`)).walk.answers;
+  for (const id of [photoId, after]) {
+    expect((await m.call("DELETE", `/api/photos/${id}?done=yes`)).status).toBe(403);
+    expect((await o.get(`/api/photos/${id}`)).status).toBe(200);
+    expect((await o.call("DELETE", `/api/photos/${id}?done=yes`)).status).toBe(200);
+    expect((await o.get(`/api/photos/${id}`)).status).toBe(404);
+  }
+  expect([await rows(o, "photo"), await rows(o, "file")]).toEqual([[], []]);
+  expect((await rows(o, "repair"))[0]!.status).toBe("done");
+  expect(history(o.ws, { count: 50 }).filter((a) => a.action === "photo.removed").map((a) => a.subject)).toEqual([expect.stringMatching(/, after photo$/), expect.stringMatching(/, before photo$/)]);
+  // A phone that still lists the photo can't bring it back, so the report never says that one is on its way.
+  await putWalk(m, walkId, homeId, stale.map((a: Answer) => ({ ...a, at: "2026-12-01T18:00:00.000Z" })), true);
+  expect(found(o, walkId).repaired[0]!.photos).toEqual([]);
+  expect((await pdfOf(o, walkId)).words).not.toContain("not received");
 });
 
 test("the sample has one finished repair with both drawings, and every picture is in the PDF", async () => {

@@ -14,7 +14,7 @@ export default async function Page() {
     <>
       <h1>Repairs</h1>
       {open.length ? <><p>Pick repairs to hand to someone. They get a link that shows only those.</p><RepairList repairs={open} showHome /></> : <p>Nothing open. Repairs appear here when you finish a walk or add an inspector&apos;s letter.</p>}
-      <DoneList repairs={all.filter((r) => r.done)} showHome />
+      <DoneList repairs={all.filter((r) => r.done)} owner={ws.role === "owner"} showHome />
       {helpers.length > 0 && <section aria-labelledby="help"><h2 id="help">With helpers</h2>{helpers.map(({ h, mine, done }) => <div key={h.id} className="plate"><h3>{h.name}</h3><p>{done} of {mine.length} done.</p><ShareLink kind="handover" id={h.id} link={getShare(ws, "handover", h.id)} /><Do path={`/api/handovers/${h.id}`} method="DELETE" confirm={`Take these back from ${h.name}? The link stops working.`}>Take back</Do></div>)}</section>}
     </>
   );
