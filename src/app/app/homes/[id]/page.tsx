@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Do } from "@/client/account-forms";
+import { LetterActions } from "@/client/letter-actions";
+import { AddRepair, DoneList, RepairList } from "@/client/repairs";
+import { paymentStops } from "@/engine/deadlines";
+import { localRules } from "@/engine/data/local";
+import { sources } from "@/engine/data/sources";
+import { repairViews, today } from "@/product/homes";
+import type { HomeRow, LetterRow, WalkRow } from "@/product/types";
+import { niceDate, niceTime } from "@/product/words";
+import { pageWorkspace } from "@/server/page";
+
+export const metadata: Metadata = { title: "Home" };
+export default async function Page({ params }: PageProps<"/app/homes/[id]">) {
+  const ws = await pageWorkspace(), { id } = await params;
+  const home = ws.data.find<HomeRow>("home", id) ?? notFound();
+  const walks = ws.data.list<WalkRow>("walk", { where: { home_id: id }, order: "walked_on", desc: true });
+  const letters = ws.data.list<LetterRow>("letter", { where: { home_id: id }, order: "notified_at", desc: true });
+  const repairs = repairViews(ws.data, id), open = repairs.filter((r) => !r.done), rules = localRules.find((r) => r.id === home.rules)!;
+  const t = today(home.zone), going = walks.find((w) => !w.finished_at);
+  return (
+    <>
+      <p><Link href="/app">All homes</Link></p>
+      <h1>{home.name}</h1>
+      <p>{home.address && <>{home.address}<br /></>}{home.inspection_on ? home.inspection_on >= t ? `Inspection on ${niceDate(home.inspection_on)}.` : `Last inspection date you gave: ${niceDate(home.inspection_on)}.` : "No inspection date yet."} <Link href={`/app/homes/${id}/edit`}>Change details</Link></p>
+      {!home.archived_at && <p className="acts"><a className="button" href={going ? `/walk#${going.id}` : `/walk?home=${id}`}>{going ? "Carry on walking" : "Walk this home"}</a> <Link className="button second" href={`/app/homes/${id}/letter`}>Add an inspector&apos;s letter</Link></p>}
+
+      {letters.map((l) => {
+        const mine = repairs.filter((r) => r.fromLetter && ws.data.find<{ letter_id: string }>("repair", r.id)?.letter_id === l.id), last = mine.filter((r) => !r.done && r.due).map((r) => r.due!).sort()[0];
+        const stops = last ? paymentStops(last, home.zone, home.rules) : null;
+        return (
+          <section key={l.id} className="plate" aria-label="Inspector's letter">
+            <h2>Inspector&apos;s letter</h2>
+            <p>You were told on {niceTime(l.notified_at, home.zone)}. {mine.length} {mine.length === 1 ? "item" : "items"}, {mine.filter((r) => r.done).length} done.{l.closed_at && " Closed, because the home passed."}</p>
+            {!l.closed_at && last && <><p>The next repair is due <strong>{niceTime(last, home.zone)}</strong>. {stops ? `If it's late, payments stop from ${niceDate(stops)}, under ${rules.name}'s rules.` : "If it's late, the housing authority must stop its rent payments. Ask it from which day."} Send proof of each repair before the deadline.</p>
+              <p className="quiet">From <a href={sources.remedies!.url}>{sources.remedies!.title}</a>{rules.id !== "hud" && <> and <a href={sources[rules.source]!.url}>{rules.name}</a></>}. If your letter gives other dates, follow the letter.</p></>}
+            <LetterActions letter={{ id: l.id, notifiedAt: l.notified_at, extendedTo: l.extended_to, closed: !!l.closed_at }} zone={home.zone} />
+          </section>
+        );
+      })}
+
+      <section aria-labelledby="rep"><h2 id="rep">Repairs</h2>
+        {open.length ? <RepairList repairs={open} /> : <p>{walks.some((w) => w.finished_at) || letters.length ? "Nothing left to repair." : "Nothing yet. Walk the home, or add the inspector's letter, and the repairs appear here."}</p>}
+        <DoneList repairs={repairs.filter((r) => r.done)} />
+        <AddRepair homeId={id} />
+      </section>
+
+      <section aria-labelledby="walks"><h2 id="walks">Walks</h2>
+        {walks.length ? <ul className="plans plate">{walks.map((w) => <li key={w.id}><span>{niceDate(w.walked_on)}, {w.started_by}{!w.finished_at && ", not finished"}</span><span className="acts"><Link href={`/app/walks/${w.id}`}>Photo report</Link> <Do path={`/api/walks/${w.id}`} method="DELETE" confirm="Delete this walk, its photos and any repairs still open from it?">Delete</Do></span></li>)}</ul> : <p>No walks yet.</p>}
+      </section>
+      <details><summary>Put away or delete this home</summary><p>Putting it away hides it and frees a place in your plan. Deleting it removes its walks, photos and repairs for good.</p>
+        <p className="acts"><Do path={`/api/homes/${id}`} method="PATCH" body={{ archived: !home.archived_at }}>{home.archived_at ? "Bring back" : "Put away"}</Do> <Do path={`/api/homes/${id}`} method="DELETE" confirm={`Delete ${home.name} and everything in it?`} then="/app">Delete home</Do></p></details>
+    </>
+  );
+}

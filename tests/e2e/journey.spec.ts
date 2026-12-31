@@ -1,0 +1,261 @@
+import { expect, test } from "@playwright/test";
+import { addHome, checkPage, lastMail, linkIn, newEmail, password, restFine, signIn, signUp } from "./helpers";
+
+const picture = "src/product/sample/outlet.jpg";
+// Each run has its own address, so the sign-up limit does not stop the tests.
+let n = 0;
+test.beforeEach(async ({ context }, info) => { await context.setExtraHTTPHeaders({ "x-forwarded-for": `10.${info.project.name === "phone" ? 2 : 1}.${info.workerIndex % 250}.${++n}` }); });
+
+test("walk a home with no signal, then hand over the repairs and get proof back", async ({ page, context, browser }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await signUp(page);
+  await expect(page.getByRole("heading", { name: "Add your first home" })).toBeVisible();
+  await addHome(page);
+  await checkPage(page);
+  await page.getByRole("link", { name: "Walk this home" }).click();
+  await expect(page.getByText("This phone is ready to work with no signal.")).toBeVisible({ timeout: 20_000 });
+  await checkPage(page);
+
+  // The signal goes, and the page is opened again from nothing.
+  await context.setOffline(true);
+  await page.goto("/walk");
+  await page.getByRole("button", { name: /Maple Street/ }).click();
+  await expect(page.getByText("No signal. Everything is saved on this phone.")).toBeVisible();
+  await page.getByRole("button", { name: /^Kitchen/ }).click();
+  const outlet = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: /outlets, switches/i }) });
+  await outlet.getByRole("button", { name: "Problem" }).click();
+  await expect(outlet.getByText("Pick at least one.")).toBeVisible();
+  await outlet.getByLabel("An outlet, switch or its cover is broken").check();
+  // Two quick taps before the phone has saved the first: both count.
+  await outlet.evaluate((li) => { const b = li.querySelectorAll<HTMLInputElement>("input[type=checkbox]"); b[1]!.click(); b[2]!.click(); });
+  await expect(outlet.getByRole("checkbox", { checked: true })).toHaveCount(3);
+  await outlet.getByRole("checkbox").nth(1).uncheck(); await outlet.getByRole("checkbox").nth(2).uncheck();
+  await outlet.getByLabel("Note, such as where").fill("Left of the sink");
+  await outlet.getByLabel("Add a photo").setInputFiles(picture);
+  await expect(outlet.getByRole("img")).toBeVisible();
+  await checkPage(page);
+  await restFine(page);
+  await expect(page.getByText("1 photo waiting.")).toBeVisible();
+
+  // Closing the page mid-walk loses nothing.
+  await page.goto("/walk");
+  await page.getByRole("button", { name: /Maple Street.*answered/ }).click();
+  await expect(page.getByRole("button", { name: /^Kitchen.*All answered, 1 problem/ })).toBeVisible();
+  for (const name of await page.locator(".rows .row strong").allInnerTexts()) {
+    const row = page.getByRole("button", { name: new RegExp(`^${name}`) });
+    if ((await row.innerText()).includes("All answered")) continue;
+    await row.click(); await restFine(page); await page.getByRole("button", { name: "All rooms" }).click();
+  }
+  await page.getByRole("button", { name: "See what you found" }).click();
+  await expect(page.getByRole("heading", { name: "1 thing likely to fail this home" })).toBeVisible();
+  await checkPage(page);
+  await page.getByRole("button", { name: "Finish this walk" }).click();
+  await expect(page.getByText("Finished and saved on this phone.")).toBeVisible();
+
+  // The signal returns.
+  await context.setOffline(false);
+  await page.getByRole("link", { name: "Open the photo report" }).click({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Kitchen: An outlet, switch or its cover is broken" })).toBeVisible();
+  await expect(page.getByText("Left of the sink")).toBeVisible();
+  const img = page.getByRole("img", { name: /photo 1/ });
+  await expect.poll(() => img.evaluate((x: HTMLImageElement) => x.naturalWidth)).toBeGreaterThan(100);
+  await checkPage(page);
+  const pdf = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download as PDF" }).click();
+  expect((await pdf).suggestedFilename()).toMatch(/^Maple-Street-walk-.*\.pdf$/);
+
+  // Hand it to someone without an account.
+  await page.goto("/app/repairs");
+  await expect(page.locator(".jobs > li")).toHaveCount(1);
+  await page.locator(".jobs input[type=checkbox]").check();
+  await page.getByLabel("Helper's name").fill("Sam");
+  await page.getByRole("button", { name: "Make a link for them" }).click();
+  const url = await page.locator("code").first().innerText();
+  const other = await browser.newContext(), helper = await other.newPage();
+  const res = await helper.goto(url);
+  expect(res!.headers()["x-robots-tag"]).toContain("noindex");
+  await expect(helper.getByRole("heading", { name: "Repairs for Sam" })).toBeVisible();
+  await expect.poll(() => helper.getByRole("img", { name: /^Before/ }).first().evaluate((x: HTMLImageElement) => { x.scrollIntoView(); return x.naturalWidth; })).toBeGreaterThan(100);
+  await checkPage(helper);
+  await helper.getByLabel("Note for the owner").fill("New cover fitted");
+  await helper.getByLabel("Add an after photo").setInputFiles(picture);
+  await expect(helper.getByRole("heading", { name: "After" })).toBeVisible();
+  await helper.getByRole("button", { name: "Mark as done" }).click();
+  await expect(helper.getByText("All done. Thank you.")).toBeVisible();
+
+  await page.goto("/app/repairs");
+  await page.getByText("Done, 1").click();
+  await expect(page.getByText(/Sam \(by link\)/)).toBeVisible();
+  await expect(page.getByText("New cover fitted")).toBeVisible();
+  await page.getByRole("button", { name: "Switch off" }).click();
+  await expect(page.getByRole("button", { name: "Make a link" })).toBeVisible();
+  expect((await helper.goto(url))!.status()).toBe(404);
+  await other.close();
+  expect(errors).toEqual([]);
+});
+
+test("a second phone carries on the same walk", async ({ page, browser }) => {
+  const email = await signUp(page);
+  await addHome(page);
+  await page.getByRole("link", { name: "Walk this home" }).click();
+  await page.getByRole("button", { name: /Maple Street/ }).click();
+  await page.getByRole("button", { name: /^Kitchen/ }).click();
+  await restFine(page);
+  await expect(page.getByText("Saved to your account")).toBeVisible({ timeout: 15_000 });
+  const second = await browser.newContext(), b = await second.newPage();
+  await signIn(b, email);
+  await b.goto("/walk");
+  await b.getByRole("button", { name: /Maple Street.*answered/ }).click();
+  await expect(b.getByRole("button", { name: /^Kitchen.*All answered/ })).toBeVisible();
+  await b.getByRole("button", { name: /^Bathroom/ }).click();
+  await restFine(b);
+  await expect(b.getByText("Saved to your account")).toBeVisible({ timeout: 15_000 });
+  await page.goto("/walk");
+  await page.getByRole("button", { name: /Maple Street.*answered/ }).click();
+  await expect(page.getByRole("button", { name: /^Bathroom.*All answered/ })).toBeVisible({ timeout: 15_000 });
+  await second.close();
+});
+
+test("signing out warns about work that isn't saved yet, and clears the phone", async ({ page, context }) => {
+  await signUp(page);
+  await addHome(page);
+  await page.getByRole("link", { name: "Walk this home" }).click();
+  await expect(page.getByText("This phone is ready to work with no signal.")).toBeVisible({ timeout: 20_000 });
+  // The account can be reached, but it won't take walks.
+  await context.route("**/api/walks/**", (r) => r.fulfill({ status: 500, json: { error: "Busy" } }));
+  await page.getByRole("button", { name: /Maple Street/ }).click();
+  await page.getByRole("button", { name: /^Kitchen/ }).click();
+  await restFine(page);
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText("hasn't been saved to your account")).toBeVisible();
+  await page.getByRole("button", { name: "Stay signed in" }).click();
+  await context.unroute("**/api/walks/**");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL("**/");
+  await page.goto("/walk");
+  await expect(page.getByRole("heading", { name: "Get this phone ready" })).toBeVisible();
+});
+
+test("a pasted letter becomes repairs with a countdown", async ({ page }) => {
+  await signUp(page);
+  await addHome(page);
+  await page.getByRole("link", { name: "Add an inspector's letter" }).click();
+  await page.getByRole("button", { name: "Read the letter" }).click();
+  await expect(page.getByText("Paste or type at least one item")).toBeVisible();
+  await page.getByLabel("What the letter says").fill("Dear property owner,\n1. Hallway - smoke detector missing\n2. Toilet is loose at the base\n3. Purple gnome in yard");
+  await page.getByRole("button", { name: "Read the letter" }).click();
+  await expect(page.getByLabel("Closest item on HUD's checklist").first()).toHaveValue("smoke.missing");
+  await expect(page.getByLabel("Closest item on HUD's checklist").nth(1)).toHaveValue("toilet.loose");
+  await checkPage(page);
+  await page.getByRole("button", { name: /^Save 2 repairs/ }).click();
+  await expect(page.getByText("2 items, 0 done.")).toBeVisible();
+  await expect(page.getByText(/2[34] hours left/)).toBeVisible();
+  await expect(page.getByText(/(29|30) days left/)).toBeVisible();
+  await checkPage(page);
+  await page.goto("/app");
+  await expect(page.getByText(/1 repair from the inspector's letter due by/)).toBeVisible();
+});
+
+test("accounts: invite, reset, export and delete", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const email = await signUp(page);
+  await addHome(page);
+  const guest = newEmail("guest");
+  await page.getByRole("link", { name: "Workspace" }).click();
+  await page.getByLabel("Email of the person to invite").fill(guest);
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(page.getByText(guest)).toBeVisible();
+  const other = await browser.newContext(), theirs = await other.newPage();
+  await theirs.goto(linkIn(lastMail(guest)));
+  await expect(theirs.getByRole("heading", { name: "Join Corner Shop" })).toBeVisible();
+  await checkPage(theirs);
+  await theirs.getByLabel("Your name").fill("Guest");
+  await theirs.getByLabel("Password").fill(password);
+  await theirs.getByRole("button", { name: "Create account and join" }).click();
+  await expect(theirs.getByRole("link", { name: "Maple Street", exact: true })).toBeVisible();
+  await theirs.goto("/app/settings");
+  await expect(theirs.getByRole("button", { name: "Delete workspace" })).toHaveCount(0);
+  await other.close();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL("**/");
+  await page.goto("/forgot");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send me a link" }).click();
+  await expect(page.getByText("a link is on its way")).toBeVisible();
+  await page.goto(linkIn(lastMail(email)));
+  await page.getByLabel("New password").fill("a brand new password");
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await page.waitForURL("**/sign-in?reset=1");
+  await signIn(page, email, "a brand new password");
+  await expect(page.getByRole("link", { name: "Maple Street", exact: true })).toBeVisible();
+  await page.goto("/app/history");
+  await expect(page.getByText("added a home: Maple Street")).toBeVisible();
+  await page.goto("/app/settings");
+  const zip = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download everything" }).click();
+  expect((await zip).suggestedFilename()).toMatch(/\.zip$/);
+  await page.getByRole("button", { name: "Delete workspace" }).click();
+  await page.getByRole("button", { name: "Yes, delete workspace" }).click();
+  await page.waitForURL("**/welcome");
+  await checkPage(page);
+});
+
+test("the sample opens in one click, is marked, and every screen of it is accessible", async ({ page }) => {
+  await page.goto("/");
+  for (const spot of ["Outlet", "Smoke alarm", "Window", "Handrail", "Water heater"]) {
+    await page.getByRole("button", { name: spot, exact: true }).click();
+    await page.getByRole("button", { name: "Problem", exact: true }).click();
+    await expect(page.getByText("Added to your repair list:")).toBeVisible();
+  }
+  await expect(page.getByText("You found all 5.")).toBeVisible();
+  await checkPage(page);
+  await page.getByRole("button", { name: "Try it with a sample home" }).first().click();
+  await page.waitForURL("**/app");
+  await expect(page.getByText("This is made-up sample data")).toBeVisible();
+  await checkPage(page);
+  await page.getByRole("link", { name: "Maple Street", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Maple Street", level: 1 })).toBeVisible();
+  await checkPage(page);
+  await page.getByRole("button", { name: "Edit" }).first().click();
+  await checkPage(page);
+  await page.getByRole("link", { name: "Photo report" }).click();
+  await expect(page.getByRole("heading", { name: /Photo report/ })).toBeVisible();
+  await checkPage(page);
+  for (const path of ["/app/repairs", "/app/history", "/app/settings"]) { await page.goto(path); await checkPage(page); }
+});
+
+test("wrong password says so", async ({ page }) => {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("nobody@example.com");
+  await page.getByLabel("Password").fill("not the password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Invalid email or password" })).toBeVisible();
+});
+
+test("every other page is accessible, titled and fits the screen", async ({ page }) => {
+  test.setTimeout(120_000);
+  const titles = new Set<string>(), site = ["/", "/how", "/pricing", "/checklist", "/method", "/help", "/contact", "/privacy", "/terms"];
+  for (const path of [...site, "/sign-up", "/sign-in", "/forgot", "/reset", "/no-such-page", "/walk"]) { await page.goto(path); await checkPage(page); if (site.includes(path)) { titles.add(await page.title()); expect(await page.locator("meta[name=description]").getAttribute("content"), path).toBeTruthy(); } }
+  expect(titles.size).toBe(site.length);
+  await page.goto("/");
+  if (page.viewportSize()!.width < 700) { await page.getByText("Menu", { exact: true }).click(); await checkPage(page); }
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Pricing" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /One price a year/ })).toBeVisible();
+  await expect(page.locator("details.menu")).not.toHaveAttribute("open");
+  await page.goto("/contact");
+  await page.getByLabel("Your name").fill("Pat");
+  await page.getByLabel("Your email").fill("pat@example.com");
+  await page.getByLabel("Message").fill("My housing authority asks for something else.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("We have your message")).toBeVisible();
+  expect(lastMail("owner@example.com")).toContain("asks for something else");
+  await page.goto("/checklist");
+  await page.getByLabel("Find an item").fill("smoke alarm");
+  await expect(page.getByRole("status")).toHaveText(/^[1-9]\d? items?$/);
+  await signUp(page);
+  for (const path of ["/app", "/app/homes/new", "/app/repairs", "/app/history", "/app/settings", "/app/account"]) { await page.goto(path); await checkPage(page); }
+});

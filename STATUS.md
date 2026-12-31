@@ -1,0 +1,41 @@
+# Status of Coverplate, 2026-12-31
+
+108 unit and API tests and 16 browser tests pass. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, all of it (107 tests then) also ran from a clean copy, where a backup was restored and the Docker image was built, started and asked for a sample.
+
+| # | Criterion | State | Proof |
+|---|---|---|---|
+| 1 | Sample in one click, marked | passed | `journey.spec.ts`, "the sample opens in one click" |
+| 2 | Every checklist item can be reached, and questions fit the home | passed | `engine.test.ts` |
+| 3 | Walk with no signal, nothing lost or doubled | passed | `journey.spec.ts`, "walk a home with no signal". API side: `homes.test.ts` |
+| 4 | Two people on one walk | passed | `homes.test.ts`, "two phones on one walk". `journey.spec.ts`, "a second phone carries on" |
+| 5 | Repairs by trade and a full report | passed | `homes.test.ts`, `engine.test.ts` |
+| 6 | PDF with photos | passed | `homes.test.ts`, "the PDF opens" |
+| 7 | Helper link, limited to its repairs | passed | `share.test.ts`. `journey.spec.ts`, "walk a home with no signal" |
+| 8 | Letter to deadlines in the home's time zone | passed | `clock.test.ts`, `engine.test.ts`, `homes.test.ts` |
+| 9 | Beats plain word matching on held-back lines | passed | 27 of 31 first against 15. See the README for the caveats |
+| 10 | Workspaces are kept apart | passed | `isolation.test.ts`, every address with an id and every method |
+| 11 | Plan limits, no pretend payments | passed | `plans.test.ts` |
+| 12 | WCAG 2.1 AA checks, 360 pixels | passed | axe on every page in `journey.spec.ts` |
+
+## What the owner needs to do, most important first
+1. **Compare HUD's May 2026 voucher form with our checklist, before selling anything.** Our questions come from a state's copy of the 2024 form, checked against the April 2026 Federal Register. hud.gov refused our automated requests, so nobody here has opened the May 2026 form. The rule changes on February 1, 2027, and selling an older checklist that week is the biggest risk in this product. Open the form in a browser, go through `src/engine/data/checks.ts` and `deficiencies.ts` beside it, and correct any difference.
+2. Have a lawyer review the privacy and terms pages.
+3. Ask one working voucher inspector to read the questions.
+4. Set `CONTACT_EMAIL` and the mail server. Until then, contact messages wait in the outbox (`npm run outbox`).
+5. Add the Stripe keys, choose hosting and run a trademark search on the name.
+
+## Website
+Lighthouse on the production build, on this computer, for home, pricing, checklist and sign-up. At laptop settings: performance 99 to 100. Accessibility is 100 at both sizes. At phone settings the performance scores aren't settled: the computer was overloaded (load about 26 on 16 cores), and four runs of the same page ranged from 71 to 97 on home, 75 to 97 on pricing, 76 to 87 on checklist and 74 to 95 on sign-up. Before the website changes, on a quieter computer, they were 99 to 100. Run them again when the computer is quiet. The home page is 273 to 286 KB before pictures. `npm audit` found no known problems before these changes, which added no packages.
+
+## Kit files changed
+- `tests/api/isolation.test.ts`: it used the kit's example notes. It now uses homes. Nothing else changed in it.
+- `next.config.ts`: `agentRules: false`, so Next doesn't write an extra file into the folder.
+- `.env.example`, `compose.yaml`: `CONTACT_EMAIL` and the plan names.
+
+## Known limits
+- The rules come from a state's copy of HUD's 2024 form, checked against the April 2026 Federal Register. hud.gov refused our automated requests, so we stopped there. The owner should compare HUD's May 2026 form by hand.
+- The February 1, 2027 date is from the Federal Register and a copy of HUD's notice, not from hud.gov itself.
+- No inspector has reviewed the questions.
+- Privacy and terms are drafts. **A lawyer must review both before launch.**
+- The name had a web search, not a trademark search.
+- Stripe and email were tested with stand-ins, not real accounts.
