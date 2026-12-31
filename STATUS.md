@@ -1,6 +1,6 @@
 # Status of Coverplate, 2026-12-31
 
-108 unit and API tests and 16 browser tests pass. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, all of it (107 tests then) also ran from a clean copy, where a backup was restored and the Docker image was built, started and asked for a sample.
+110 unit and API tests and 16 browser tests pass. The browser tests ran before usage data was switched off, a change that touches no screen. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, all of it (107 tests then) also ran from a clean copy, where a backup was restored and the Docker image was built, started and asked for a sample.
 
 | # | Criterion | State | Proof |
 |---|---|---|---|
