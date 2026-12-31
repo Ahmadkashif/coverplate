@@ -36,7 +36,7 @@ export function reportOf(data: Scoped, home: HomeRow, walk: WalkRow): { result: 
   };
 }
 
-/** The photos that prove a finished repair, before and after. They stay for as long as it is marked as done. */
+/** The photos that prove a finished repair, before and after. They stay for as long as it is marked as done, unless an owner removes one. */
 export function proofPhotos(data: Scoped, homeId: string, walk?: WalkRow): Set<string> {
   const done = data.list<RepairRow>("repair", { where: { home_id: homeId, status: "done" }, limit: 10_000 }), ids = new Set(done.map((r) => r.id));
   return new Set([
@@ -48,7 +48,7 @@ export function proofPhotos(data: Scoped, homeId: string, walk?: WalkRow): Set<s
 
 /** A photo from a walk has the day of the walk. An after photo has the day it was added, because we can't know when it was taken. */
 export function photoDates(photos: PhotoRow[], walks: Map<string, WalkRow>, zone: string): Record<string, string> {
-  return Object.fromEntries(photos.map((p) => [p.id, p.repair_id ? `Added ${dayAt(p.created_at, zone)}` : walks.has(p.walk_id ?? "") ? `Walk of ${niceDate(walks.get(p.walk_id!)!.walked_on)}` : ""]));
+  return Object.fromEntries(photos.map((p) => [p.id, p.repair_id ? `Added ${dayAt(p.created_at, zone)}` : p.walked_on ? `Walk of ${niceDate(p.walked_on)}` : walks.has(p.walk_id ?? "") ? `Walk of ${niceDate(walks.get(p.walk_id!)!.walked_on)}` : ""]));
 }
 
 export const markedWords = (at: string, by: string | null, zone: string) =>

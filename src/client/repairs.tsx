@@ -4,6 +4,7 @@ import { TRADES } from "@/engine/repairs";
 import type { Trade } from "@/engine/types";
 import type { RepairView } from "@/product/homes";
 import { groupBy, money, niceTime, SEVERITY } from "@/product/words";
+import { Do } from "./account-forms";
 import { Camera } from "./icons";
 import { shrink } from "./offline";
 import { send } from "./send";
@@ -18,19 +19,21 @@ export function Due({ r }: { r: Pick<RepairView, "due" | "zone" | "deadline"> })
   const h = d.hoursLeft!, left = d.overdue ? "Late" : h < 48 ? `${h} ${h === 1 ? "hour" : "hours"} left` : `${Math.floor(h / 24)} days left`;
   return <p className={`due ${d.overdue || h < 48 ? "soon" : ""}`}><strong>{left}.</strong> Due {niceTime(d.due, r.zone)}{d.kind === "extended" && ", the later date you were given"}.</p>;
 }
-export function Shots({ ids, label, token, remove, says }: { ids: string[]; label: string; token?: string; says?: (id: string) => string; remove?: (id: string) => void }) {
+/** `remove` takes a photo off at once. `only` limits it to some photos. `ask` asks first, for a photo of a finished repair. */
+export function Shots({ ids, label, token, remove, only, ask, kind = "", says }: { ids: string[]; label: string; token?: string; says?: (id: string) => string; remove?: (id: string) => void; only?: string[]; ask?: boolean; kind?: "before " | "after " | "" }) {
   if (!ids.length) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <ul className="shots">{ids.map((id, i) => <li key={id}><a href={photo(id, token)}><img loading="lazy" src={photo(id, token)} alt={`${label}, photo ${i + 1}`} /></a>{says && <small>{says(id)}</small>}{remove && <button type="button" className="link" onClick={() => remove(id)}>Remove photo {i + 1}</button>}</li>)}</ul>;
+  return <ul className="shots">{ids.map((id, i) => <li key={id}><a href={photo(id, token)}><img loading="lazy" src={photo(id, token)} alt={`${label}, photo ${i + 1}`} /></a>{says && <small>{says(id)}</small>}{remove && (!only || only.includes(id)) && <button type="button" className="link" onClick={() => remove(id)}>Remove {kind}photo {i + 1}</button>}
+    {ask && <Do path={`/api/photos/${id}?done=yes`} method="DELETE" confirm="Remove this photo for good? The repair stays marked as done, without this photo as proof. History shows that you removed it.">{`Remove ${kind}photo ${i + 1}`}</Do>}</li>)}</ul>;
 }
 
 /** The photos of one problem, before and after. A side with no photo says so. */
-export function Pair({ before, after, dates, label, rooms = [] }: { before: { id: string; room?: string }[]; after: string[]; dates: Record<string, string>; label: string; rooms?: string[] }) {
+export function Pair({ before, after, dates, label, ask, rooms = [] }: { /** Show an owner a way to remove each photo. */ ask?: boolean; before: { id: string; room?: string }[]; after: string[]; dates: Record<string, string>; label: string; rooms?: string[] }) {
   const room = new Map(before.map((b) => [b.id, b.room]));
   return (
     <div className="pair">
-      <div><h4>Before</h4>{before.length ? <Shots ids={before.map((b) => b.id)} label={`Before: ${label}`} says={(id) => [room.get(id), dates[id]].filter(Boolean).join(". ")} /> : <p className="quiet">No photo from before the repair.</p>}</div>
-      <div><h4>After</h4>{after.length ? <Shots ids={after} label={`After: ${label}`} says={(id) => dates[id] ?? ""} /> : <p className="quiet">No photo from after the repair.</p>}{after.length > 0 && rooms.length > 1 && <p className="quiet">From one repair that covers {rooms.join(", ")}.</p>}</div>
+      <div><h4>Before</h4>{before.length ? <Shots ask={ask} kind="before " ids={before.map((b) => b.id)} label={`Before: ${label}`} says={(id) => [room.get(id), dates[id]].filter(Boolean).join(". ")} /> : <p className="quiet">No photo from before the repair.</p>}</div>
+      <div><h4>After</h4>{after.length ? <Shots ask={ask} kind="after " ids={after} label={`After: ${label}`} says={(id) => dates[id] ?? ""} /> : <p className="quiet">No photo from after the repair.</p>}{after.length > 0 && rooms.length > 1 && <p className="quiet">From one repair that covers {rooms.join(", ")}.</p>}</div>
     </div>
   );
 }
@@ -78,7 +81,7 @@ function Repair({ r, picked, pick, showHome }: { r: RepairView; picked: boolean;
         <p><Tag severity={r.severity} />{r.fromLetter ? " From the inspector's letter." : ""}{r.helper && ` With ${r.helper.name}.`}{r.cost !== null && ` ${money(r.cost)}.`}</p>
         <Due r={r} />
         {r.note && <p className="quiet">Note: {r.note}</p>}
-        <Shots ids={r.places.flatMap((p) => p.photos)} label={r.title} />
+        <Shots ids={r.places.flatMap((p) => p.photos)} label={r.title} kind="before " only={r.kept} remove={(p) => act(() => send(`/api/photos/${p}`, {}, "DELETE"))} />
         {r.after.length > 0 && <><h4>After</h4><Shots ids={r.after} label={`After: ${r.title}`} remove={(p) => act(() => send(`/api/photos/${p}`, {}, "DELETE"))} /></>}
         <p className="acts"><button type="button" className="second" disabled={busy} onClick={() => act(() => send(`/api/repairs/${r.id}`, { done: true }, "PATCH"))}>Mark as done</button> <button type="button" className="link" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? "Close" : "Edit"}</button>
           <label className="link file"><Camera /> Add an after photo<input type="file" accept="image/*" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) void act(async () => { const d = new FormData(); d.set("file", new File([await shrink(f)], "after.jpg", { type: "image/jpeg" })); await send(`/api/repairs/${r.id}/photos`, d); }); }} /></label></p>
@@ -101,11 +104,11 @@ function Repair({ r, picked, pick, showHome }: { r: RepairView; picked: boolean;
   );
 }
 
-export function DoneList({ repairs, showHome }: { repairs: RepairView[]; showHome?: boolean }) {
+export function DoneList({ repairs, showHome, owner }: { repairs: RepairView[]; showHome?: boolean; owner?: boolean }) {
   const [error, setError] = useState("");
   if (!repairs.length) return null;
   return <details className="plate"><summary>Done, {repairs.length}</summary><ul className="jobs done">{repairs.map((r) => <li key={r.id}><p><strong>{r.title}</strong>{showHome && `, ${r.home}`}</p><p className="quiet">{r.doneAt && niceTime(r.doneAt, r.zone)}{r.doneBy && `, ${r.doneBy}`}{r.cost !== null && `, ${money(r.cost)}`}</p>{r.places.length > 0 && <p>{r.places.map((p) => p.name).join(", ")}</p>}{r.places.filter((p) => p.note).map((p) => <p key={p.id} className="quiet">{r.places.length > 1 && `${p.name}: `}{p.note}</p>)}{r.note && <p className="quiet">Note: {r.note}</p>}
-    <Pair before={r.places.flatMap((p) => p.photos.map((id) => ({ id, room: r.places.length > 1 ? p.name : undefined })))} after={r.after} dates={r.dates} label={r.title} /><button type="button" className="link" onClick={async () => { try { await send(`/api/repairs/${r.id}`, { done: false }, "PATCH"); window.location.reload(); } catch (e) { setError((e as Error).message); } }}>Not done after all</button></li>)}</ul><p role="alert" className="error">{error}</p></details>;
+    <Pair before={r.places.flatMap((p) => p.photos.map((id) => ({ id, room: r.places.length > 1 ? p.name : undefined })))} after={r.after} dates={r.dates} label={r.title} ask={owner} /><button type="button" className="link" onClick={async () => { try { await send(`/api/repairs/${r.id}`, { done: false }, "PATCH"); window.location.reload(); } catch (e) { setError((e as Error).message); } }}>Not done after all</button></li>)}</ul><p role="alert" className="error">{error}</p></details>;
 }
 
 export function AddRepair({ homeId }: { homeId: string }) {

@@ -8,7 +8,7 @@ import { paymentStops } from "@/engine/deadlines";
 import { localRules } from "@/engine/data/local";
 import { sources } from "@/engine/data/sources";
 import { repairViews, today } from "@/product/homes";
-import type { HomeRow, LetterRow, WalkRow } from "@/product/types";
+import type { HomeRow, LetterRow, PhotoRow, WalkRow } from "@/product/types";
 import { niceDate, niceTime } from "@/product/words";
 import { pageWorkspace } from "@/server/page";
 
@@ -19,6 +19,12 @@ export default async function Page({ params }: PageProps<"/app/homes/[id]">) {
   const walks = ws.data.list<WalkRow>("walk", { where: { home_id: id }, order: "walked_on", desc: true });
   const letters = ws.data.list<LetterRow>("letter", { where: { home_id: id }, order: "notified_at", desc: true });
   const repairs = repairViews(ws.data, id), open = repairs.filter((r) => !r.done), rules = localRules.find((r) => r.id === home.rules)!;
+  const from = new Map(ws.data.list<PhotoRow>("photo", { where: { home_id: id }, limit: 100_000 }).map((p) => [p.id, p.walk_id]));
+  /** What deleting a walk leaves behind. */
+  const stays = (walk: string) => {
+    const n = repairs.filter((r) => r.done && r.places.some((p) => p.photos.some((x) => from.get(x) === walk))).length;
+    return n ? ` ${n} ${n === 1 ? "repair" : "repairs"} marked as done ${n === 1 ? "keeps its" : "keep their"} photos from this walk. Those go when you delete the repair or this home.` : "";
+  };
   const t = today(home.zone), going = walks.find((w) => !w.finished_at);
   return (
     <>
@@ -43,12 +49,12 @@ export default async function Page({ params }: PageProps<"/app/homes/[id]">) {
 
       <section aria-labelledby="rep"><h2 id="rep">Repairs</h2>
         {open.length ? <RepairList repairs={open} /> : <p>{walks.some((w) => w.finished_at) || letters.length ? "Nothing left to repair." : "Nothing yet. Walk the home, or add the inspector's letter, and the repairs appear here."}</p>}
-        <DoneList repairs={repairs.filter((r) => r.done)} />
+        <DoneList repairs={repairs.filter((r) => r.done)} owner={ws.role === "owner"} />
         <AddRepair homeId={id} />
       </section>
 
       <section aria-labelledby="walks"><h2 id="walks">Walks</h2>
-        {walks.length ? <ul className="plans plate">{walks.map((w) => <li key={w.id}><span>{niceDate(w.walked_on)}, {w.started_by}{!w.finished_at && ", not finished"}</span><span className="acts"><Link href={`/app/walks/${w.id}`}>Photo report</Link> <Do path={`/api/walks/${w.id}`} method="DELETE" confirm="Delete this walk, its photos and any repairs still open from it?">Delete</Do></span></li>)}</ul> : <p>No walks yet.</p>}
+        {walks.length ? <ul className="plans plate">{walks.map((w) => <li key={w.id}><span>{niceDate(w.walked_on)}, {w.started_by}{!w.finished_at && ", not finished"}</span><span className="acts"><Link href={`/app/walks/${w.id}`}>Photo report</Link> <Do path={`/api/walks/${w.id}`} method="DELETE" confirm={`Delete this walk, its photos and any repairs still open from it?${stays(w.id)}`}>Delete</Do></span></li>)}</ul> : <p>No walks yet.</p>}
       </section>
       <details><summary>Put away or delete this home</summary><p>Putting it away hides it and frees a place in your plan. Deleting it removes its walks, photos and repairs for good.</p>
         <p className="acts"><Do path={`/api/homes/${id}`} method="PATCH" body={{ archived: !home.archived_at }}>{home.archived_at ? "Bring back" : "Put away"}</Do> <Do path={`/api/homes/${id}`} method="DELETE" confirm={`Delete ${home.name} and everything in it?`} then="/app">Delete home</Do></p></details>

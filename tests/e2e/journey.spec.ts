@@ -139,7 +139,11 @@ test("a repair marked as done shows both photos in the Done list and in the repo
   const rail = done.filter({ hasText: "Handrail is loose" });
   await expect(rail).toContainText("Basement and utilities");
   await expect(rail.getByRole("img")).toHaveCount(2);
-  await expect(rail.getByRole("button", { name: /Remove photo/ })).toHaveCount(0);
+  // An owner can take one photo off for good. The page asks first, and history says who did it.
+  await rail.getByRole("button", { name: "Remove after photo 1" }).click();
+  await expect(rail.getByText("Remove this photo for good?")).toBeVisible(); await checkPage(page);
+  await rail.getByRole("button", { name: "Keep it" }).click();
+  await expect(rail.getByRole("img")).toHaveCount(2);
 
   await page.goto("/app");
   await page.getByRole("link", { name: "Maple Street", exact: true }).click();
@@ -152,6 +156,26 @@ test("a repair marked as done shows both photos in the Done list and in the repo
   await expect(story).toContainText(/Repaired\. Marked as done on .+ by /);
   await expect(story.getByRole("img")).toHaveCount(2);
   await pair(); await checkPage(page);
+
+  // Deleting the walk keeps the photos of finished repairs, and says so first.
+  await page.goto("/app"); await page.getByRole("link", { name: "Maple Street", exact: true }).click();
+  const walk = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Photo report" }) });
+  await walk.getByRole("button", { name: "Delete" }).click();
+  await expect(walk).toContainText("3 repairs marked as done keep their photos from this walk. Those go when you delete the repair or this home.");
+  await checkPage(page);
+  await walk.getByRole("button", { name: "Yes, delete" }).click();
+  await expect(page.getByText("No walks yet.")).toBeVisible();
+  await page.getByText("Done, 3").click();
+  await expect(rail.getByRole("img")).toHaveCount(2);
+  await expect(rail.getByText(/^Walk of /)).toBeVisible();
+  await pair();
+  await rail.getByRole("button", { name: "Remove before photo 1" }).click();
+  await rail.getByRole("button", { name: "Yes, remove before photo 1" }).click();
+  await page.getByText("Done, 3").click();
+  await expect(rail).toContainText("No photo from before the repair.");
+  await expect(rail.getByRole("img")).toHaveCount(1);
+  await page.goto("/app/history");
+  await expect(page.getByText(/removed a photo from: .*Handrail is loose.*before photo/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

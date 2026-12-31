@@ -63,8 +63,37 @@ test("deleting a walk removes its photos and open repairs, but keeps finished wo
   await p.ok("PATCH", `/api/repairs/${two.repairId}`, { done: true });
   await p.ok("DELETE", `/api/walks/${one.walkId}`); await p.ok("DELETE", `/api/walks/${two.walkId}`);
   expect((await rows(p, "repair")).map((r) => r.id)).toEqual([two.repairId]);
+  // The finished repair keeps its first photo, with the day of the walk. The open one's photo is gone.
+  expect(await rows(p, "photo")).toMatchObject([{ id: two.photoId, walk_id: null, walked_on: "2026-12-01" }]);
+  expect(await rows(p, "file")).toHaveLength(1);
+  expect((await p.get(`/api/photos/${two.photoId}`)).status).toBe(200);
+  const r = repairViews(scoped(p.ws))[0]!;
+  expect([r.places[0]!.photos, r.dates[two.photoId], r.kept]).toEqual([[two.photoId], "Walk of December 1, 2026", [two.photoId]]);
+  // It goes with the repair.
+  await p.ok("DELETE", `/api/repairs/${two.repairId}`);
   expect([await rows(p, "photo"), await rows(p, "file")]).toEqual([[], []]);
-  expect(JSON.parse((await rows(p, "repair"))[0]!.places)[0].photos).toEqual([]);
+});
+
+test("a kept photo goes with its home, and a new walk that finds the problem again keeps it beside its own", async () => {
+  const p = await signUp(), one = await walked(p), next = uuid(), photo = uuid();
+  await p.ok("PATCH", `/api/repairs/${one.repairId}`, { done: true });
+  await p.ok("DELETE", `/api/walks/${one.walkId}`);
+  await p.ok("PATCH", `/api/repairs/${one.repairId}`, { done: false });
+  await putWalk(p, next, one.homeId, oneBad([photo]));
+  await p.ok("POST", `/api/walks/${next}/photos`, photoForm({ id: photo }));
+  await putWalk(p, next, one.homeId, oneBad([photo]), true);
+  expect(repairViews(scoped(p.ws)).map((r) => [r.id, r.places[0]!.photos])).toEqual([[one.repairId, [one.photoId, photo]]]);
+  await p.ok("DELETE", `/api/homes/${one.homeId}`);
+  expect([await rows(p, "photo"), await rows(p, "file")]).toEqual([[], []]);
+});
+
+test("deleting the later of two walks leaves no empty picture on an open repair", async () => {
+  const p = await signUp(), one = await walked(p), next = uuid(), photo = uuid();
+  await putWalk(p, next, one.homeId, oneBad([photo]));
+  await p.ok("POST", `/api/walks/${next}/photos`, photoForm({ id: photo }));
+  await putWalk(p, next, one.homeId, oneBad([photo]), true);
+  await p.ok("DELETE", `/api/walks/${next}`);
+  expect(repairViews(scoped(p.ws))[0]!.places[0]!.photos).toEqual([]);
 });
 
 test("deleting one of two walks keeps a repair the other walk also found", async () => {
