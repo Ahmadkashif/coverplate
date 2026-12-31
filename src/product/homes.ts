@@ -1,0 +1,244 @@
+// The product's own rules about homes, walks, repairs, letters and helpers. Every read and write goes through one workspace.
+import { randomUUID } from "node:crypto";
+import type { z } from "zod";
+import {
+  type Answer, type Deadline, type Profile, type Result, type Severity, answerKey, checks, deadline, deficiencies, judge, localDate, mergeAnswers, paymentStops, RANK, repairsFrom, rulesFor,
+} from "../engine/index.ts";
+import { db } from "../server/db.ts";
+import { Oops } from "../server/errors.ts";
+import { deleteFile, readFile, saveFile } from "../server/files.ts";
+import { assertRoom } from "../server/plans.ts";
+import type { Scoped } from "../server/scoped.ts";
+import { groupBy } from "./words.ts";
+import type { HandoverIn, HandoverRow, HomeRow, LetterIn, LetterRow, Pack, PhotoRow, RepairRow, WalkIn, WalkRow } from "./types.ts";
+
+/** The part of a workspace these functions need, so tests, the seed script and links can use them too. */
+export type Place = { id: string; userId: string | null; userName: string; data: Scoped; record: (action: string, subject?: string | null, before?: unknown, after?: unknown) => void };
+
+export const profileOf = (r: { profile: string }) => JSON.parse(r.profile) as Profile;
+export const answersOf = (w: WalkRow) => JSON.parse(w.answers) as Answer[];
+export type RepairPlace = { id: string; name: string; note: string; photos: string[] };
+export const placesOf = (r: RepairRow) => JSON.parse(r.places) as RepairPlace[];
+export const resultOf = (w: WalkRow): Result => judge(profileOf(w), answersOf(w), w.walked_on, w.rules);
+
+// Walks
+
+/** Saves what a phone sends. Makes the walk when it is new, joins the answers when it is not. */
+export function saveWalk(ws: Place, id: string, given: z.infer<typeof WalkIn>, now = new Date()): WalkRow {
+  return db().transaction(() => {
+    const home = ws.data.get<HomeRow>("home", given.homeId, "That home");
+    let walk = ws.data.find<WalkRow>("walk", id);
+    if (!walk) {
+      if (db().prepare("select 1 from walk where id = ?").get(id)) throw new Oops(404, "That walk was not found.", "not_found");
+      walk = ws.data.insert<WalkRow>("walk", { id, home_id: home.id, walked_on: given.walkedOn, profile: home.profile, rules: home.rules, started_by: ws.userName });
+      ws.record("walk.started", home.name);
+    }
+    if (walk.home_id !== home.id) throw new Oops(409, "That walk belongs to another home.");
+    const { answers, replaced } = mergeAnswers(answersOf(walk), given.answers, now);
+    // Only another person's answer is worth a line. Someone changing their own mind is not news.
+    for (const old of replaced) {
+      const is = answers.find((a) => answerKey(a.placeId, a.checkId) === answerKey(old.placeId, old.checkId))!;
+      if (old.by !== is.by) ws.record("answer.replaced", `${home.name}, ${old.placeId}, ${old.checkId}`, `${old.by}: ${old.state} ${old.note}`.trim(), `${is.by}: ${is.state} ${is.note}`.trim());
+    }
+    const wasDone = !!walk.finished_at;
+    walk = ws.data.update<WalkRow>("walk", id, { answers: JSON.stringify(answers), finished_at: given.finished ? walk.finished_at ?? now.toISOString() : null });
+    if (given.finished) {
+      // Photos taken off an answer before finishing are deleted, not just hidden.
+      const kept = new Set(answers.flatMap((x) => x.photos));
+      for (const p of ws.data.list<PhotoRow>("photo", { where: { walk_id: id }, limit: 10_000 })) if (!kept.has(p.id)) removePhoto(ws, p.id);
+      applyWalk(ws, home, walk);
+      if (!wasDone) ws.record("walk.finished", home.name);
+    } else if (wasDone) ws.record("walk.reopened", home.name);
+    return walk;
+  }).immediate();
+}
+
+/** Turns a finished walk into repairs. Work already done, prices and helpers are kept. */
+function applyWalk(ws: Place, home: HomeRow, walk: WalkRow) {
+  const wanted = repairsFrom(resultOf(walk).findings);
+  const known = ws.data.list<RepairRow>("repair", { where: { home_id: home.id }, limit: 10_000 });
+  const used = new Set<string>();
+  for (const r of wanted) {
+    const old = known.find((k) => k.key === r.key && (k.status === "open" || k.walk_id === walk.id));
+    const facts = { def: r.def, item: r.item, title: r.title, fix: r.fix, severity: r.severity, places: JSON.stringify(r.places) };
+    if (old) { used.add(old.id); ws.data.update("repair", old.id, { ...facts, title: old.title, fix: old.fix }); }
+    else used.add(ws.data.insert<RepairRow>("repair", { ...facts, home_id: home.id, walk_id: walk.id, key: r.key, trade: r.trade }).id);
+  }
+  const answers = new Map(answersOf(walk).map((a) => [answerKey(a.placeId, a.checkId), a]));
+  for (const k of known) {
+    if (used.has(k.id) || k.status === "done" || !k.def || k.letter_id) continue;
+    // Changed to "fine" while this same walk was being edited: it was never a repair.
+    if (k.walk_id === walk.id) { ws.data.remove("repair", k.id); continue; }
+    // Found on an earlier walk, and every place was looked at again and is fine now.
+    const asking = checks.filter((c) => c.faults.some((f) => f.def === k.def)).map((c) => c.id);
+    const places = placesOf(k);
+    const fine = places.length > 0 && places.every((p) => {
+      const seen = asking.map((c) => answers.get(answerKey(p.id, c))).filter((a) => a !== undefined);
+      return seen.length > 0 && seen.every((a) => a.state === "ok" || a.state === "none");
+    });
+    if (fine) finishRepair(ws, k, true, `Fine on the walk of ${walk.walked_on}`);
+  }
+}
+
+export function finishRepair(ws: Place, r: RepairRow, done: boolean, who = ws.userName) {
+  if ((r.status === "done") === done) return r;
+  const out = ws.data.update<RepairRow>("repair", r.id, { status: done ? "done" : "open", done_at: done ? new Date().toISOString() : null, done_by: done ? who : null });
+  ws.record(done ? "repair.done" : "repair.reopened", r.title);
+  return out;
+}
+
+export function pack(ws: Place & { name: string; sample: boolean }): Pack {
+  const homes = ws.data.list<HomeRow>("home", { where: { archived_at: null }, order: "name" });
+  const live = new Set(homes.map((h) => h.id));
+  return {
+    workspace: { id: ws.id, name: ws.name, user: ws.userName, sample: ws.sample },
+    homes: homes.map((h) => ({ id: h.id, name: h.name, address: h.address, profile: profileOf(h), rules: h.rules, zone: h.zone })),
+    walks: ws.data.list<WalkRow>("walk", { where: { finished_at: null }, desc: true, limit: 50 }).filter((w) => live.has(w.home_id))
+      .map((w) => ({ id: w.id, homeId: w.home_id, walkedOn: w.walked_on, profile: profileOf(w), rules: w.rules, answers: answersOf(w), finished: false })),
+  };
+}
+
+// Photos
+
+/** Sending the same photo twice is safe: phones repeat an upload when the signal drops. */
+export async function addPhoto(ws: Place, id: string, file: File, to: { homeId: string; walkId?: string; repairId?: string }): Promise<PhotoRow> {
+  const old = ws.data.find<PhotoRow>("photo", id);
+  if (old) return old;
+  if (db().prepare("select 1 from photo where id = ?").get(id)) throw new Oops(404, "That photo was not found.", "not_found");
+  const most = to.repairId ? 12 : 1500;
+  const n = (db().prepare("select count(*) n from photo where workspace_id = ? and walk_id is ? and repair_id is ?").get(ws.id, to.walkId ?? null, to.repairId ?? null) as { n: number }).n;
+  if (n >= most) throw new Oops(409, `There are already ${most} photos here.`);
+  const saved = await saveFile(ws.id, ws.userId, file);
+  return ws.data.insert<PhotoRow>("photo", { id, home_id: to.homeId, walk_id: to.walkId, repair_id: to.repairId, file_id: saved.id, created_by: ws.userName });
+}
+export function removePhoto(ws: Place, id: string) {
+  const p = ws.data.remove<PhotoRow>("photo", id, "That photo");
+  deleteFile(ws.id, p.file_id);
+}
+export const photoFile = (ws: Pick<Place, "id" | "data">, id: string) => readFile(ws.id, ws.data.get<PhotoRow>("photo", id, "That photo").file_id);
+
+function removePhotos(ws: Place, where: Record<string, unknown>) {
+  for (const p of ws.data.list<PhotoRow>("photo", { where, limit: 10_000 })) removePhoto(ws, p.id);
+}
+export function removeHome(ws: Place, id: string) {
+  removePhotos(ws, { home_id: id });
+  ws.record("home.deleted", ws.data.remove<HomeRow>("home", id, "That home").name);
+}
+export function removeWalk(ws: Place, id: string) {
+  const walk = ws.data.get<WalkRow>("walk", id, "That walk");
+  const others = ws.data.list<WalkRow>("walk", { where: { home_id: walk.home_id }, order: "walked_on", desc: true }).filter((w) => w.id !== id && w.finished_at).map((w) => ({ id: w.id, repairs: repairsFrom(resultOf(w).findings) }));
+  const gone = new Set(ws.data.list<PhotoRow>("photo", { where: { walk_id: id }, limit: 10_000 }).map((p) => p.id));
+  for (const r of ws.data.list<RepairRow>("repair", { where: { walk_id: id }, limit: 10_000 })) {
+    // Another walk found it too, so it stays and belongs to that one.
+    const also = others.map((w) => ({ id: w.id, r: w.repairs.find((x) => x.key === r.key) })).find((x) => x.r);
+    if (also) ws.data.update("repair", r.id, { walk_id: also.id, places: JSON.stringify(also.r!.places) });
+    else if (r.status === "open") { removePhotos(ws, { repair_id: r.id }); ws.data.remove("repair", r.id); }
+    else ws.data.update("repair", r.id, { places: JSON.stringify(placesOf(r).map((x) => ({ ...x, photos: x.photos.filter((p) => !gone.has(p)) }))) });
+  }
+  removePhotos(ws, { walk_id: id });
+  ws.data.remove("walk", id);
+  ws.record("walk.deleted", `${ws.data.get<HomeRow>("home", walk.home_id).name}, ${walk.walked_on}`);
+}
+export function removeRepair(ws: Place, id: string) {
+  removePhotos(ws, { repair_id: id });
+  ws.record("repair.deleted", ws.data.remove<RepairRow>("repair", id, "That repair").title);
+}
+
+// Letters
+
+const texts = new Map(deficiencies.map((d) => [d.id, d]));
+
+export function addLetter(ws: Place, home: HomeRow, given: z.infer<typeof LetterIn>): LetterRow {
+  return db().transaction(() => {
+    const letter = ws.data.insert<LetterRow>("letter", { home_id: home.id, notified_at: new Date(given.notifiedAt).toISOString(), extended_to: given.extendedTo });
+    const local = new Map(rulesFor(home.rules).adds.map((d) => [d.id, d]));
+    for (const l of given.lines) {
+      const d = l.def ? texts.get(l.def) ?? local.get(l.def) : undefined;
+      const fix = checks.flatMap((c) => c.faults).find((f) => f.def === l.def)?.fix ?? "";
+      ws.data.insert("repair", { home_id: home.id, letter_id: letter.id, key: `letter|${randomUUID()}`, def: d?.id, item: d?.item ?? "", title: l.text, fix, trade: l.trade, severity: l.severity });
+    }
+    ws.record("letter.added", home.name, null, `${given.lines.length} items`);
+    return letter;
+  }).immediate();
+}
+export function removeLetter(ws: Place, id: string) {
+  for (const r of ws.data.list<RepairRow>("repair", { where: { letter_id: id }, limit: 1000 })) removePhotos(ws, { repair_id: r.id });
+  const letter = ws.data.remove<LetterRow>("letter", id, "That letter");
+  ws.record("letter.deleted", ws.data.get<HomeRow>("home", letter.home_id).name);
+}
+
+/** Only an inspector's notice starts a clock. Repairs found on your own walk have no deadline. */
+export function dueOf(r: RepairRow, letter: LetterRow | undefined, home: HomeRow, now = new Date()): (Deadline & { stops: string | null }) | null {
+  if (!letter || letter.closed_at || r.status === "done") return null;
+  const d = deadline(r.severity, letter.notified_at, home.zone, now, letter.extended_to);
+  return { ...d, stops: d.due ? paymentStops(d.due, home.zone, home.rules) : null };
+}
+
+// Helpers
+
+export function handOver(ws: Place, given: z.infer<typeof HandoverIn>): HandoverRow {
+  return db().transaction(() => {
+    const row = ws.data.insert<HandoverRow>("handover", { name: given.name, message: given.message });
+    for (const id of given.repairIds) ws.data.update("repair", id, { handover_id: row.id }, "One of those repairs");
+    ws.record("repairs.handed", given.name, null, `${given.repairIds.length} repairs`);
+    return row;
+  }).immediate();
+}
+
+export type JobView = { id: string; title: string; fix: string; item: string; severity: Severity; done: boolean; note: string; home: string; address: string; places: RepairPlace[]; after: string[]; due: string | null; zone: string };
+/** What a helper sees: their jobs, and nothing about money, other homes or other helpers. */
+export function jobsFor(data: Scoped, handoverId: string): JobView[] {
+  const homes = new Map(data.list<HomeRow>("home").map((h) => [h.id, h]));
+  const letters = new Map(data.list<LetterRow>("letter").map((l) => [l.id, l]));
+  return data.list<RepairRow>("repair", { where: { handover_id: handoverId } }).filter((r) => homes.has(r.home_id)).map((r) => {
+    const home = homes.get(r.home_id)!;
+    return {
+      id: r.id, title: r.title, fix: r.fix, item: r.item, severity: r.severity, done: r.status === "done", note: r.note, home: home.name, address: home.address, places: placesOf(r),
+      after: data.list<PhotoRow>("photo", { where: { repair_id: r.id } }).map((p) => p.id), due: dueOf(r, letters.get(r.letter_id ?? ""), home)?.due ?? null, zone: home.zone,
+    };
+  }).sort((a, b) => Number(a.done) - Number(b.done) || RANK[a.severity] - RANK[b.severity] || a.home.localeCompare(b.home));
+}
+/** Photos a helper's link may open: those on their own jobs. */
+export const jobPhotos = (jobs: JobView[]) => new Set(jobs.flatMap((j) => [...j.after, ...j.places.flatMap((p) => p.photos)]));
+
+// Lists for screens
+
+export type RepairView = Omit<JobView, "address"> & { homeId: string; trade: RepairRow["trade"]; cost: number | null; doneBy: string | null; doneAt: string | null; helper: { id: string; name: string } | null; deadline: ReturnType<typeof dueOf>; fromLetter: boolean };
+/** Repairs as the owner sees them, most urgent first. */
+export function repairViews(data: Scoped, homeId?: string, now = new Date()): RepairView[] {
+  const homes = new Map(data.list<HomeRow>("home").map((h) => [h.id, h]));
+  const letters = new Map(data.list<LetterRow>("letter", { limit: 5000 }).map((l) => [l.id, l]));
+  const helpers = new Map(data.list<HandoverRow>("handover", { limit: 5000 }).map((h) => [h.id, h.name]));
+  const after = groupBy(data.list<PhotoRow>("photo", { limit: 100_000 }).filter((p) => p.repair_id), (p) => p.repair_id!);
+  return data.list<RepairRow>("repair", { where: homeId ? { home_id: homeId } : {}, limit: 10_000 }).filter((r) => homeId || !homes.get(r.home_id)?.archived_at).map((r) => {
+    const home = homes.get(r.home_id)!, d = dueOf(r, letters.get(r.letter_id ?? ""), home, now);
+    return {
+      id: r.id, title: r.title, fix: r.fix, item: r.item, severity: r.severity, done: r.status === "done", note: r.note, home: home.name, homeId: home.id, places: placesOf(r), after: (after.get(r.id) ?? []).map((p) => p.id), due: d?.due ?? null, zone: home.zone,
+      trade: r.trade, cost: r.cost_cents, doneBy: r.done_by, doneAt: r.done_at, helper: r.handover_id ? { id: r.handover_id, name: helpers.get(r.handover_id) ?? "" } : null, deadline: d, fromLetter: !!r.letter_id,
+    };
+  }).sort((a, b) => Number(!a.due) - Number(!b.due) || (a.due ?? "").localeCompare(b.due ?? "") || RANK[a.severity] - RANK[b.severity] || a.title.localeCompare(b.title));
+}
+
+// Overview
+
+export type HomeCard = { home: HomeRow; open: Record<Severity, number>; next: (Deadline & { stops: string | null }) | null; dues: (Deadline & { stops: string | null })[]; lastWalk: WalkRow | undefined; walking: WalkRow | undefined };
+export function overview(ws: Pick<Place, "data">, now = new Date()): HomeCard[] {
+  const walks = ws.data.list<WalkRow>("walk", { order: "walked_on", desc: true, limit: 5000 });
+  const repairs = ws.data.list<RepairRow>("repair", { where: { status: "open" }, limit: 10_000 });
+  const letters = new Map(ws.data.list<LetterRow>("letter", { limit: 5000 }).map((l) => [l.id, l]));
+  return ws.data.list<HomeRow>("home", { order: "name" }).map((home) => {
+    const mine = repairs.filter((r) => r.home_id === home.id);
+    const open = { life: 0, severe: 0, moderate: 0, low: 0 };
+    for (const r of mine) open[r.severity]++;
+    const dues = mine.map((r) => dueOf(r, letters.get(r.letter_id ?? ""), home, now)).filter((d) => d !== null && d.due !== null).sort((a, b) => a!.due!.localeCompare(b!.due!)) as HomeCard["dues"];
+    return { home, open, next: dues[0] ?? null, dues, lastWalk: walks.find((w) => w.home_id === home.id && w.finished_at), walking: walks.find((w) => w.home_id === home.id && !w.finished_at) };
+  });
+}
+
+export function addHome(ws: Place, given: { name: string; address: string; profile: Profile; rules: string; zone: string; inspectionOn: string | null }): HomeRow {
+  assertRoom(ws.id, "homes");
+  const home = ws.data.insert<HomeRow>("home", { name: given.name, address: given.address, profile: JSON.stringify(given.profile), rules: given.rules, zone: given.zone, inspection_on: given.inspectionOn });
+  ws.record("home.added", home.name);
+  return home;
+}
+export const today = (zone: string, now = new Date()) => localDate(now, zone);
