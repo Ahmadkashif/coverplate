@@ -35,6 +35,10 @@ export const sources: Record<string, Source> = {
     id: "leadyear", title: "24 CFR 35.110, lead paint rules and homes built before 1978", publisher: "Code of Federal Regulations",
     url: "https://www.govinfo.gov/content/pkg/CFR-2025-title24-vol1/xml/CFR-2025-title24-vol1-sec35-110.xml", date: "2025-04-01", read: "2027-01-01",
   },
+  leadlaw: {
+    id: "leadlaw", title: "42 U.S.C. 4851b(27), homes without a bedroom", publisher: "United States Code",
+    url: "https://www.govinfo.gov/content/pkg/USCODE-2024-title42/html/USCODE-2024-title42-chap63A-sec4851b.htm", date: "2025-01-06", read: "2027-01-01",
+  },
   leadchild: {
     id: "leadchild", title: "24 CFR 35.1200, tenant vouchers and children under 6", publisher: "Code of Federal Regulations",
     url: "https://www.govinfo.gov/content/pkg/CFR-2025-title24-vol1/xml/CFR-2025-title24-vol1-sec35-1200.xml", date: "2025-04-01", read: "2027-01-01",
@@ -52,6 +56,10 @@ export const sources: Record<string, Source> = {
     url: "https://sdhc.org/wp-content/uploads/2026/08/NSPIRE-V-Most-Common-Fail-Items.pdf", date: "2026-08-01", read,
     note: "One housing authority's advice to its landlords. Yours may differ.",
   },
+  sandiegodate: {
+    id: "sandiegodate", title: "Landlord inspections, with the date of its move to NSPIRE", publisher: "San Diego Housing Commission",
+    url: "https://sdhc.org/doing-business-with-us/landlords/inspections/", date: "2026-11-03", read: "2027-01-01",
+  },
   sanbernardino: {
     id: "sanbernardino", title: "NSPIRE HCV/PBV Inspection Checklist, local version", publisher: "Housing Authority of the County of San Bernardino",
     url: "https://hacsb.com/wp-content/uploads/2026/08/NSPIRE-Inspection-Checklist.pdf", date: "2026-08-12", read,
@@ -65,3 +73,8 @@ export const sources: Record<string, Source> = {
     url: "https://www.rihousing.com/wp-content/uploads/2026/05/HCVP-NSPIRE-Inspections-for-Landlords.pdf", date: "2026-05-01", read,
   },
 };
+
+/** The sources in one line. A publisher is named once when the next source has the same one. */
+export function credit(ids: string[]): string {
+  return ids.map((id, i) => { const s = sources[id]!, next = ids[i + 1]; return next && sources[next]!.publisher === s.publisher ? s.title : `${s.title}, ${s.publisher}`; }).join("; ");
+}

@@ -68,7 +68,7 @@ export type Check = {
   when?: (p: Profile, place: Place) => boolean;
   trade: Trade;
   /** Where the "how" text comes from, when it is not the deficiency text itself. */
-  source?: string | ((p: Profile) => string[]);
+  source?: string | string[] | ((p: Profile) => string[]);
   photo?: string;
 };
 

@@ -78,8 +78,8 @@ export const checks: Check[] = [
     id: "smoke-works", places: ["living", "bedroom", "hall", "systems", "shared"], trade: "handyman",
     when: (_p, place) => place.kind !== "systems" || /basement/i.test(place.name),
     ask: "Press and hold the test button. Does the smoke alarm sound?",
-    how: "Nothing should cover it: no paint, tape, bag or shower cap. An alarm with a battery you can swap no longer meets the 2024 federal law.",
-    source: "notice",
+    how: "Nothing should cover it. We suggest looking for paint, tape, a bag or a shower cap. An alarm with a battery you can swap no longer meets the 2024 federal law.",
+    source: ["checklist", "notice"],
     faults: [
       { say: "No sound", def: "smoke.silent", fix: "Replace the alarm today with a hardwired or sealed 10-year model." },
       { say: "It is covered or blocked", def: "smoke.blocked", fix: "Uncover it and test it again.", trade: "you" },
@@ -240,7 +240,7 @@ export const checks: Check[] = [
     id: "window", places: ["living", "kitchen", "bathroom", "bedroom", "hall", "laundry", "shared"], trade: "handyman",
     ask: "Do the windows open, stay open, close and lock?",
     how: "Try each one. Look for cracked glass and torn screens. If a screen was there before, it should be there now. No window? Tap Not here.",
-    source: "standards",
+    source: ["checklist", "standards"],
     faults: [
       { say: "One won't open or stay open", def: "window.wont-open", fix: "Free the sash or replace the balance so it opens and stays up." },
       { say: "One won't close", def: "window.wont-close", fix: "Repair the window so it closes fully." },
@@ -270,7 +270,7 @@ export const checks: Check[] = [
     id: "heat", places: ["living"], trade: "heating", when: (p) => needsPermanentHeat(p),
     ask: "Does the fixed heating work and keep the home at 68 degrees or more?",
     how: "Turn the heat up and wait. Read a thermometer in the middle of the room. From October 1 to March 31 the inspector checks the temperature. A plug-in heater doesn't count.",
-    source: "standards",
+    source: ["checklist", "standards"],
     faults: [
       { say: "The heating doesn't work, or it's under 64 degrees inside", def: "heat.winter-out-or-cold", fix: "Call a heating contractor today.", when: (_p, _pl, d) => heatSeason(d) },
       { say: "The heating works, but it's 64 to 67.9 degrees inside", def: "heat.winter-cool", fix: "Have the heating serviced so it holds 68 degrees.", when: (_p, _pl, d) => heatSeason(d) },
@@ -363,8 +363,8 @@ export const checks: Check[] = [
   {
     id: "stored-fuel", places: ["kitchen", "garage", "systems", "outside"], trade: "you",
     ask: "Are gas, paint and chemicals stored safely, away from heat?",
-    how: "Keep anything that burns at least 3 feet from the stove, furnace and water heater. Don't keep gasoline or propane inside the home.",
-    source: "sandiego",
+    how: "Keep anything that burns at least 3 feet from the furnace, heaters and water heater. We suggest the same for the stove. Don't keep gasoline or propane inside the home.",
+    source: ["sandiego", "checklist"],
     faults: [{ say: "Something is stored unsafely or too close to heat", def: "flammable.near-heat", fix: "Move it at least 3 feet from heat, or out of the home, now." }],
   },
 
@@ -500,8 +500,8 @@ export const checks: Check[] = [
   {
     id: "dryer", places: ["laundry"], trade: "handyman", when: (p) => p.dryer !== "none",
     ask: "Is the dryer vented to the outside through clean metal duct?",
-    how: "Pull the dryer out a little. White plastic flex duct is not allowed. The duct should be joined at both ends, not crushed, and clear of lint.",
-    source: "sandiego",
+    how: "Pull the dryer out a little. White plastic flex duct is not allowed. We suggest metal. The duct should be joined at both ends, not crushed, and clear of lint.",
+    source: ["sandiego", "checklist"],
     faults: [
       { say: "The duct is off or missing", def: "dryer.electric-duct-off", fix: "Stop using the dryer. Fit metal duct at both ends today.", when: (p) => p.dryer === "electric" },
       { say: "The duct is off or missing", def: "dryer.gas-duct-off", fix: "Stop using the dryer. Turn off its gas. Fit metal duct at both ends today.", when: (p) => p.dryer === "gas" },
@@ -554,7 +554,7 @@ export const checks: Check[] = [
     id: "water-heater-gas", places: ["systems"], trade: "plumber", when: (p) => p.waterHeater === "gas",
     ask: "Is the water heater's flue joined and clear, with a gas shutoff beside it?",
     how: "The flue is the metal pipe on top. It should line up, slope up and have no gaps or tape. Look for a valve on the gas line.",
-    source: "sandiego",
+    source: ["sandiego", "checklist"],
     faults: [
       { say: "The flue is blocked, crooked or missing", def: "heater.flue", fix: "Turn the heater off. Call a plumber today. Open the windows." },
       { say: "The gas shutoff is damaged or missing", def: "heater.shutoff", fix: "Have a shutoff valve fitted today." },
@@ -620,7 +620,7 @@ export const checks: Check[] = [
     id: "extinguisher", places: ["kitchen", "shared"], trade: "fire", when: (p) => p.extinguisher,
     ask: "Is each fire extinguisher you supply charged, tagged and in place?",
     how: "The needle should be in the green. The service tag should be readable and in date. Extinguishers the tenant bought are not inspected.",
-    source: "standards",
+    source: ["checklist", "standards"],
     faults: [
       { say: "The needle is outside the green", def: "extinguisher.charge", fix: "Replace or recharge it today." },
       { say: "The tag is missing, unreadable or out of date", def: "extinguisher.tag", fix: "Have it serviced and tagged, or replace it, today." },
@@ -631,7 +631,7 @@ export const checks: Check[] = [
     id: "sprinklers", places: ["living", "kitchen", "bedroom", "hall", "shared"], trade: "fire", when: (p) => p.sprinklers,
     ask: "Are the sprinkler heads clean, whole and clear for 18 inches around?",
     how: "Nothing stored or hung within 18 inches. No paint, rust or missing rings. Small flecks of paint are not counted.",
-    source: "standards",
+    source: ["checklist", "standards"],
     faults: [
       { say: "Something is within 18 inches of a head", def: "sprinkler.blocked", fix: "Move it now.", trade: "you" },
       { say: "A part is damaged or missing", def: "sprinkler.damaged", fix: "Call a sprinkler contractor today." },
