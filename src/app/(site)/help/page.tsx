@@ -17,6 +17,7 @@ const all: [string, [string, string][]][] = [
   ]],
   ["Photos and reports", [
     ["Do photos show where I was?", "The app redraws each photo on your phone before sending it, which leaves out the location your phone stored."],
+    ["Why can't I remove this photo?", "Photos of a repair marked as done stay with it as proof. On the Repairs page, choose Not done after all, and you can remove them again."],
     ["Some letters show as question marks in the PDF.", "The PDF can only write letters used in Western European languages. The page itself shows everything, so print that instead."],
   ]],
   ["Your account", [

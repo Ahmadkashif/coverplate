@@ -96,6 +96,65 @@ test("walk a home with no signal, then hand over the repairs and get proof back"
   expect(errors).toEqual([]);
 });
 
+test("a repair marked as done shows both photos in the Done list and in the report", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const loaded = (name: RegExp) => expect.poll(() => page.getByRole("img", { name }).first().evaluate((x: HTMLImageElement) => { x.scrollIntoView(); return x.naturalWidth; })).toBeGreaterThan(100);
+  const pair = async () => {
+    await loaded(/^Before: /); await loaded(/^After: /);
+    const both = page.locator(".pair").filter({ has: page.getByRole("img", { name: /^After: / }) }).first();
+    const a = (await both.getByRole("img", { name: /^Before: / }).first().boundingBox())!, b = (await both.getByRole("img", { name: /^After: / }).first().boundingBox())!;
+    if (page.viewportSize()!.width > 700) { expect(b.x).toBeGreaterThan(a.x + a.width - 1); expect(Math.abs(b.y - a.y)).toBeLessThan(2); } else { expect(b.y).toBeGreaterThan(a.y + a.height); expect(Math.abs(b.x - a.x)).toBeLessThan(2); }
+  };
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try it with a sample home" }).first().click();
+  await page.waitForURL("**/app");
+
+  // The sample already has one finished repair with a drawing from before and after.
+  await page.goto("/app/repairs");
+  await page.getByText("Done, 1").click();
+  const done = page.locator(".jobs.done > li");
+  await expect(done).toContainText("Bedroom 1");
+  await expect(done).toContainText("The latch is snapped off.");
+  await expect(done.getByText(/^Walk of /)).toBeVisible();
+  await expect(done.getByText(/^Added /)).toBeVisible();
+  await pair(); await checkPage(page);
+
+  // Picking repairs: the count and the form stand apart.
+  await page.locator(".jobs input[type=checkbox]").first().check();
+  const count = (await page.getByText("1 picked").boundingBox())!, label = (await page.getByText("Helper's name").boundingBox())!;
+  expect(label.x >= count.x + count.width + 8 || label.y >= count.y + count.height).toBe(true);
+  await checkPage(page);
+  await page.locator(".jobs input[type=checkbox]").first().uncheck();
+
+  // One without an after photo, then one with.
+  const job = (name: string) => page.locator(".jobs:not(.done) > li").filter({ hasText: name });
+  await job("Smoke alarm is missing").getByRole("button", { name: "Mark as done" }).click();
+  await page.getByText("Done, 2").click();
+  await expect(done.filter({ hasText: "Smoke alarm is missing" })).toContainText("No photo from after the repair.");
+  await job("Handrail is loose").getByLabel("Add an after photo").setInputFiles(picture);
+  await expect(job("Handrail is loose").getByRole("heading", { name: "After" })).toBeVisible();
+  await job("Handrail is loose").getByRole("button", { name: "Mark as done" }).click();
+  await page.getByText("Done, 3").click();
+  const rail = done.filter({ hasText: "Handrail is loose" });
+  await expect(rail).toContainText("Basement and utilities");
+  await expect(rail.getByRole("img")).toHaveCount(2);
+  await expect(rail.getByRole("button", { name: /Remove photo/ })).toHaveCount(0);
+
+  await page.goto("/app");
+  await page.getByRole("link", { name: "Maple Street", exact: true }).click();
+  await page.getByRole("link", { name: "Photo report" }).click();
+  await expect(page.getByRole("heading", { name: "4 things likely to fail this home" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Open: 5 (4 likely to fail, 1 note only)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Marked as repaired: 3" })).toBeVisible();
+  await expect(page.getByText("Nobody from the housing authority has checked them.")).toBeVisible();
+  const story = page.getByRole("article").filter({ hasText: "Handrail is loose" });
+  await expect(story).toContainText(/Repaired\. Marked as done on .+ by /);
+  await expect(story.getByRole("img")).toHaveCount(2);
+  await pair(); await checkPage(page);
+  expect(errors).toEqual([]);
+});
+
 test("a second phone carries on the same walk", async ({ page, browser }) => {
   const email = await signUp(page);
   await addHome(page);

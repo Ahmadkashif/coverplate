@@ -14,6 +14,9 @@ const base: Profile = {
 };
 const zone = "America/New_York";
 
+/** Every sample picture is a drawing, and says so inside the picture. */
+const picture = (name: string) => ({ name: `sample-${name}.jpg`, bytes: new Uint8Array(readFileSync(join(/* turbopackIgnore: true */ process.cwd(), "src/product/sample", `${name}.jpg`))) });
+
 /** Fills a sample workspace. Used by "try it with sample data" and by `npm run seed`. Every name and address is made up. */
 export async function seedSample({ id, data }: { id: string; data: Scoped }) {
   const ws: Place = { id, userId: null, userName: "Sample Owner", data, record: (...a) => record({ workspaceId: id, userId: null, userName: "Sample Owner" }, ...a) };
@@ -30,7 +33,7 @@ export async function seedSample({ id, data }: { id: string; data: Scoped }) {
     "kitchen/gfci": [["gfci.unprotected"], "Same outlet. No test button.", "outlet"],
     "systems/handrail": [["handrail.loose"], "Top bracket has pulled out.", "rail"],
     "systems/water-heater": [["heater.discharge"], "Pipe stops about two feet up.", "heater"],
-    "bedroom-1/window": [["window.not-secure"], "Left window.", undefined],
+    "bedroom-1/window": [["window.not-secure"], "Left window. The latch is snapped off.", "window"],
     "living/paint-lead": [["lead.inside-small"], "Window sill, about the size of a hand.", undefined],
     "outside/yard-water": [["site.runoff"], "Leaves over the drain by the steps.", undefined],
   };
@@ -45,8 +48,7 @@ export async function seedSample({ id, data }: { id: string; data: Scoped }) {
   const draft = { homeId: maple.id, walkedOn: addDays(day, -2), answers };
   saveWalk(ws, walkId, { ...draft, finished: false });
   for (const [key, photo] of pictures) {
-    const name = `${found[key]![2]}.jpg`;
-    const f = await saveFile(id, null, { name: `sample-${name}`, bytes: new Uint8Array(readFileSync(join(/* turbopackIgnore: true */ process.cwd(), "src/product/sample", name))) });
+    const f = await saveFile(id, null, picture(found[key]![2]!));
     data.insert("photo", { id: photo, home_id: maple.id, walk_id: walkId, file_id: f.id, created_by: "Sample Owner" });
   }
   saveWalk(ws, walkId, { ...draft, finished: true });
@@ -54,7 +56,9 @@ export async function seedSample({ id, data }: { id: string; data: Scoped }) {
   const by = (def: string) => repairs.find((r) => r.def === def)!;
   data.update("repair", by("elec.damaged").id, { cost_cents: 400 });
   data.update("repair", by("handrail.loose").id, { cost_cents: 6500 });
-  finishRepair(ws, by("window.not-secure"), true);
+  const lock = by("window.not-secure"), after = await saveFile(id, null, picture("window-after"));
+  data.insert("photo", { id: randomUUID(), home_id: maple.id, repair_id: lock.id, file_id: after.id, created_by: "Sample Owner" });
+  finishRepair(ws, lock, true);
   handOver(ws, { name: "Sam the handyman", message: "Key is with the neighbor. Please send a photo of each one when it's done.", repairIds: [by("elec.damaged").id, by("handrail.loose").id] });
 
   // Told in working hours, and recently enough that the 24-hour repair is still open.

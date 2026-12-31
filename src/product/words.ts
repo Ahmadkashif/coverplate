@@ -19,7 +19,25 @@ export function headline(r: Result): { title: string; text: string } {
   if (r.findings.length) return { title: "Only notes were found", text: "You answered every question and found nothing that usually fails a home." };
   return { title: "You found nothing to repair", text: "You answered every question. The inspector may still see something you didn't." };
 }
+/** The top of the report. It counts what is still open apart from what someone marked as done. */
+export function reportHeadline(r: Result, open: { likelyFail: boolean }[], repaired: { likelyFail: boolean }[]): { title: string; text: string } {
+  const n = open.filter((f) => f.likelyFail).length, m = repaired.filter((f) => f.likelyFail).length;
+  if (!m) return headline(r);
+  const left = r.open.length + r.cant.length;
+  const rest = left ? ` ${left} ${left === 1 ? "question is" : "questions are"} not answered or couldn't be checked.` : "";
+  if (n) return { title: `${n} ${n === 1 ? "thing" : "things"} likely to fail this home`, text: `Repair ${n === 1 ? "it" : "them"} before the inspector comes. ${m} more ${m === 1 ? "is" : "are"} marked as repaired.${rest}` };
+  return { title: `${m} ${m === 1 ? "thing" : "things"} likely to fail, now marked as repaired`, text: `Nothing else likely to fail was found on this walk. The inspector may still see something you didn't.${rest}` };
+}
+/** "Open: 7 (6 likely to fail, 1 note only)" */
+export function countLine(name: string, list: { likelyFail: boolean }[]): string {
+  const notes = list.filter((f) => !f.likelyFail).length;
+  return `${name}: ${list.length}${notes ? ` (${list.length - notes} likely to fail, ${notes} note only)` : ""}`;
+}
+export const WHO_MARKED = "The owner, or someone the owner asked, marked these repairs as done. Nobody from the housing authority has checked them.";
+/** Who closed a repair, when a later walk did. The day follows it. */
+export const FINE_LATER = "Fine on the walk of ";
 export const niceDate = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+export const dayAt = (at: string, zone: string) => new Date(at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: zone });
 export const niceTime = (at: string, zone: string) => new Date(at).toLocaleString("en-US", { timeZone: zone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 export const money = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 export const madeWith = `Made with ${product.name}`;

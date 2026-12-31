@@ -87,6 +87,7 @@ So a person confirms every line before it becomes a repair. Run it again with `n
 - Local rules cover San Bernardino County, Sonoma County, Rhode Island and San Diego. Elsewhere it uses HUD's rules and tells you to ask your housing authority.
 - It covers vouchers, not public housing or multifamily scoring.
 - It doesn't judge photos.
+- "Repaired" in a report means that the owner or a helper marked it. The report says that nobody from the housing authority checked it.
 - No inspector has reviewed the questions yet.
 
 See `docs/PRODUCT.md`, `docs/MARKET.md`, `STATUS.md`, `DATA_LICENSES.md` and `brand/BRAND.md`.

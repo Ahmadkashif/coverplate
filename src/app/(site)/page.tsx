@@ -50,7 +50,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="hand">
+      <section className="passed-on">
         <h2>Hand the list to whoever fixes it</h2>
         <p>Pick repairs, type a name and send the link. Your helper sees only those jobs, and needs no account.</p>
         <ol>
