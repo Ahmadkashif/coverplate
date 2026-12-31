@@ -1,7 +1,7 @@
 // The walk: one plain question at a time. Every fault points at the deficiency it means on HUD's checklist.
 // "How" text marked with a source comes from that document. The rest restates the deficiency itself.
 import type { Check, PlaceKind, Profile } from "../types.ts";
-import { heatSeason, leadApplies, needsPermanentHeat } from "../rules.ts";
+import { heatSeason, leadApplies, leadSources, leadWhy, needsPermanentHeat } from "../rules.ts";
 
 const rooms: PlaceKind[] = ["living", "bedroom"];
 const allIndoors: PlaceKind[] = ["living", "kitchen", "bathroom", "bedroom", "hall", "laundry", "systems", "garage", "shared"];
@@ -201,8 +201,8 @@ export const checks: Check[] = [
   {
     id: "paint-lead", places: ["living", "kitchen", "bathroom", "bedroom", "hall", "laundry", "shared"], trade: "lead", when: leadApplies,
     ask: "Is all the paint in good shape, with no peeling, chipping or rubbing?",
-    how: "This home was built before 1978, so old paint may hold lead. Check window sills, door frames and trim closely. Don't scrape or sand it.",
-    source: "leadsize",
+    how: (p) => `${leadWhy(p)} Check window sills, door frames and trim closely. Don't scrape or sand it.`,
+    source: leadSources,
     faults: [
       { say: "Damaged paint, 2 square feet or less in this room, and no more than a tenth of any small part such as a sill", def: "lead.inside-small", fix: "Have the paint stabilized by someone trained in lead-safe work." },
       { say: "Damaged paint, more than that", def: "lead.inside-large", fix: "Use a lead-certified firm, and get the clearance test your housing authority asks for." },
@@ -738,8 +738,8 @@ export const checks: Check[] = [
   {
     id: "outside-paint-lead", places: ["outside"], trade: "lead", when: leadApplies,
     ask: "Is the outside paint in good shape, with no peeling or chipping?",
-    how: "This home was built before 1978, so old paint may hold lead. Check window frames, porches, railings and trim. Don't scrape or sand it.",
-    source: "leadsize",
+    how: (p) => `${leadWhy(p)} Check window frames, porches, railings and trim. Don't scrape or sand it.`,
+    source: leadSources,
     faults: [
       { say: "Damaged paint, 20 square feet or less, and no more than a tenth of any small part such as trim", def: "lead.outside-small", fix: "Have the paint stabilized by someone trained in lead-safe work." },
       { say: "Damaged paint, more than that", def: "lead.outside-large", fix: "Use a lead-certified firm, and get the clearance test your housing authority asks for." },

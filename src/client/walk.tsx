@@ -164,7 +164,7 @@ function Item({ c, a, set, walk, soon, fail }: { c: PlannedCheck; a?: Answer; se
   return (
     <li className={`check ${a?.state ?? ""}`}>
       <h2 id={q}>{c.ask}</h2>
-      <details><summary>How to check</summary><p>{c.how}</p>{c.source && <p className="quiet">From: {sources[c.source]!.title}, {sources[c.source]!.publisher}.</p>}</details>
+      <details><summary>How to check</summary><p>{c.how}</p>{c.sources.length > 0 && <p className="quiet">From: {c.sources.map((s) => sources[s]!.title).join("; ")}, {sources[c.sources[0]!]!.publisher}.</p>}</details>
       <div role="group" aria-labelledby={q} className="choices">{choice("ok", "Fine")}{choice("problem", "Problem")}{choice("none", "Not here")}{choice("cant", "Can't check")}</div>
       {a && (a.state === "problem" || a.state === "cant") && <div className="more">
         {a.state === "problem" && <fieldset><legend>What's wrong?{a.faults.length === 0 && <strong> Pick at least one.</strong>}</legend>{c.faults.map((f) => <label key={f.def} className="tick"><input type="checkbox" checked={a.faults.includes(f.def)} onChange={(e) => { const on = e.target.checked; void set((old) => ({ faults: [...old.faults.filter((x) => x !== f.def), ...(on ? [f.def] : [])] })); }} /> <span>{f.say}</span></label>)}</fieldset>}

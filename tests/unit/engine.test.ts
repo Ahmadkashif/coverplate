@@ -42,7 +42,7 @@ test("life-threatening items are the ones on HUD's Table 65", () => {
 
 test("every fault, local change and source points at something real", () => {
   const ids = new Set([...deficiencies, ...localRules.flatMap((r) => r.adds)].map((d) => d.id));
-  for (const c of checks) { for (const f of c.faults) expect(ids.has(f.def), f.def).toBe(true); if (c.source) expect(sources[c.source], c.id).toBeDefined(); }
+  for (const c of checks) { for (const f of c.faults) expect(ids.has(f.def), f.def).toBe(true); for (const programme of ["hcv", "pbv"] as const) for (const s of typeof c.source === "function" ? c.source({ ...home, programme }) : c.source ? [c.source] : []) expect(sources[s], c.id).toBeDefined(); }
   for (const r of localRules) { expect(sources[r.source]).toBeDefined(); for (const c of r.changes) expect(ids.has(c.def)).toBe(true); }
   expect(new Set(checks.map((c) => c.id)).size).toBe(checks.length);
   for (const [k, s] of Object.entries(sources)) { expect(s.id).toBe(k); expect(s.url).toMatch(/^https:/); }
@@ -83,6 +83,21 @@ test("a home only gets questions that fit it", () => {
   const bare = { ...home, fuelBurning: false, waterHeater: "electric", dryer: "none" } as Profile;
   for (const x of [{ fuelBurning: true }, { fireplace: true }, { garage: "attached" }, { waterHeater: "gas" }, { dryer: "gas" }] as Partial<Profile>[]) expect(ids({ ...bare, ...x }).has("co"), JSON.stringify(x)).toBe(true);
   expect(ids({ ...bare, garage: "detached" }).has("co")).toBe(false);
+});
+
+test("a lead question says the home is old only when the owner gave the year, and names the rule for its programme", () => {
+  const lead = (p: Partial<Profile>) => planWalk({ ...home, ...p }, WINTER).flatMap((x) => x.checks).filter((c) => c.trade === "lead");
+  for (const id of ["paint-lead", "outside-paint-lead"]) {
+    const old = lead({ yearBuilt: 1965 }).find((c) => c.id === id)!, unknown = lead({ yearBuilt: null }).find((c) => c.id === id)!;
+    expect(old.how).toMatch(/^This home was built before 1978, so old paint may hold lead\. Check /);
+    expect(unknown.how).toMatch(/^We don't know the year this home was built\. If it was before 1978, old paint may hold lead\. Check /);
+    expect(unknown.how).not.toContain("This home was built before");
+    expect(old.sources).toEqual(["leadyear", "leadchild", "leadsize"]);
+    expect(lead({ programme: "pbv", childUnder6: false }).find((c) => c.id === id)!.sources).toEqual(["leadyear", "leadproject", "leadsize"]);
+  }
+  for (const c of lead({ yearBuilt: 1965 })) for (const s of c.sources) expect(sources[s]!.publisher).toBe("Code of Federal Regulations");
+  expect(sources.leadyear!.title).toContain("35.110,");
+  expect(sources.leadchild!.title).toContain("35.1200,");
 });
 
 test("lead questions follow the year, the child and the programme", () => {
