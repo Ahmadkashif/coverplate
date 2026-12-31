@@ -31,6 +31,18 @@ export const sources: Record<string, Source> = {
     id: "remedies", title: "24 CFR 982.404, repairs and stopped payments", publisher: "Code of Federal Regulations",
     url: "https://www.govinfo.gov/content/pkg/CFR-2025-title24-vol4/xml/CFR-2025-title24-vol4-sec982-404.xml", date: "2025-04-01", read,
   },
+  leadyear: {
+    id: "leadyear", title: "24 CFR 35.110, lead paint rules and homes built before 1978", publisher: "Code of Federal Regulations",
+    url: "https://www.govinfo.gov/content/pkg/CFR-2025-title24-vol1/xml/CFR-2025-title24-vol1-sec35-110.xml", date: "2025-04-01", read: "2027-01-01",
+  },
+  leadchild: {
+    id: "leadchild", title: "24 CFR 35.1200, tenant vouchers and children under 6", publisher: "Code of Federal Regulations",
+    url: "https://www.govinfo.gov/content/pkg/CFR-2025-title24-vol1/xml/CFR-2025-title24-vol1-sec35-1200.xml", date: "2025-04-01", read: "2027-01-01",
+  },
+  leadproject: {
+    id: "leadproject", title: "24 CFR 35.700, project-based assistance", publisher: "Code of Federal Regulations",
+    url: "https://www.govinfo.gov/content/pkg/CFR-2025-title24-vol1/xml/CFR-2025-title24-vol1-sec35-700.xml", date: "2025-04-01", read: "2027-01-01",
+  },
   leadsize: {
     id: "leadsize", title: "24 CFR 35.1350(d), small areas of paint", publisher: "Code of Federal Regulations",
     url: "https://www.govinfo.gov/content/pkg/CFR-2025-title24-vol1/xml/CFR-2025-title24-vol1-sec35-1350.xml", date: "2025-04-01", read,

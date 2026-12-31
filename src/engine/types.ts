@@ -61,13 +61,14 @@ export type Check = {
   id: string;
   places: PlaceKind[];
   ask: string;
-  how: string;
+  /** A function when the words depend on what we know about the home. */
+  how: string | ((p: Profile) => string);
   /** What can be wrong, in plain words, and the deficiency it means. */
   faults: Fault[];
   when?: (p: Profile, place: Place) => boolean;
   trade: Trade;
   /** Where the "how" text comes from, when it is not the deficiency text itself. */
-  source?: string;
+  source?: string | ((p: Profile) => string[]);
   photo?: string;
 };
 

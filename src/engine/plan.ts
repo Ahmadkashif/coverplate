@@ -35,7 +35,7 @@ export function placesFor(p: Profile): Place[] {
   return out;
 }
 
-export type PlannedCheck = Omit<Check, "faults" | "when"> & { faults: Check["faults"] };
+export type PlannedCheck = Omit<Check, "faults" | "when" | "how" | "source"> & { faults: Check["faults"]; how: string; sources: string[] };
 export type PlannedPlace = Place & { checks: PlannedCheck[] };
 
 /** Only the questions that apply to this home, on this date, under this authority's rules. */
@@ -48,8 +48,10 @@ export function planWalk(p: Profile, date: string, localId = "hud"): PlannedPlac
       ...place,
       checks: checks
         .filter((c) => c.places.includes(place.kind) && (!c.when || c.when(p, place)))
-        .map(({ when: _when, ...c }) => ({
+        .map(({ when: _when, how, source, ...c }) => ({
           ...c,
+          how: typeof how === "function" ? how(p) : how,
+          sources: typeof source === "function" ? source(p) : source ? [source] : [],
           faults: c.faults.filter((f) => (known.has(f.def) || added.has(f.def))
             && (!f.when || f.when(p, place, date))
             && all.get(f.def)!.severity[place.area] !== undefined),
