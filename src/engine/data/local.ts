@@ -6,6 +6,8 @@ export type LocalRules = {
   name: string;
   place: string;
   source: string;
+  /** Another page of the authority that holds part of `says`. */
+  also?: string;
   /** Deficiencies this authority treats differently. */
   changes: { def: string; area: Area; severity: Severity }[];
   /** Deficiencies that are not on HUD's checklist. */
@@ -65,7 +67,7 @@ export const localRules: LocalRules[] = [
     ],
   },
   {
-    id: "san-diego", name: "San Diego Housing Commission", place: "City of San Diego, California", source: "sandiego",
+    id: "san-diego", name: "San Diego Housing Commission", place: "City of San Diego, California", source: "sandiego", also: "sandiegodate",
     changes: [], adds: [], stop: "ask", endsAfterDays: 60,
     says: [
       "Moves to the new standard on February 1, 2027.",

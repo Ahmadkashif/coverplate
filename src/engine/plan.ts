@@ -51,7 +51,7 @@ export function planWalk(p: Profile, date: string, localId = "hud"): PlannedPlac
         .map(({ when: _when, how, source, ...c }) => ({
           ...c,
           how: typeof how === "function" ? how(p) : how,
-          sources: typeof source === "function" ? source(p) : source ? [source] : [],
+          sources: typeof source === "function" ? source(p) : [source ?? []].flat(),
           faults: c.faults.filter((f) => (known.has(f.def) || added.has(f.def))
             && (!f.when || f.when(p, place, date))
             && all.get(f.def)!.severity[place.area] !== undefined),

@@ -1,7 +1,7 @@
 "use client";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { localDate } from "@/engine/deadlines";
-import { sources } from "@/engine/data/sources";
+import { credit } from "@/engine/data/sources";
 import { judge } from "@/engine/judge";
 import { answerKey, type PlannedCheck, type PlannedPlace, planWalk } from "@/engine/plan";
 import { byTrade, repairsFrom } from "@/engine/repairs";
@@ -164,7 +164,7 @@ function Item({ c, a, set, walk, soon, fail }: { c: PlannedCheck; a?: Answer; se
   return (
     <li className={`check ${a?.state ?? ""}`}>
       <h2 id={q}>{c.ask}</h2>
-      <details><summary>How to check</summary><p>{c.how}</p>{c.sources.length > 0 && <p className="quiet">From: {c.sources.map((s) => sources[s]!.title).join("; ")}, {sources[c.sources[0]!]!.publisher}.</p>}</details>
+      <details><summary>How to check</summary><p>{c.how}</p>{c.sources.length > 0 && <p className="quiet">From: {credit(c.sources)}.</p>}</details>
       <div role="group" aria-labelledby={q} className="choices">{choice("ok", "Fine")}{choice("problem", "Problem")}{choice("none", "Not here")}{choice("cant", "Can't check")}</div>
       {a && (a.state === "problem" || a.state === "cant") && <div className="more">
         {a.state === "problem" && <fieldset><legend>What's wrong?{a.faults.length === 0 && <strong> Pick at least one.</strong>}</legend>{c.faults.map((f) => <label key={f.def} className="tick"><input type="checkbox" checked={a.faults.includes(f.def)} onChange={(e) => { const on = e.target.checked; void set((old) => ({ faults: [...old.faults.filter((x) => x !== f.def), ...(on ? [f.def] : [])] })); }} /> <span>{f.say}</span></label>)}</fieldset>}

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import {
-  type Answer, type Profile, addDays, answerKey, byTrade, checks, costs, deadline, deficiencies, endOfDay, heatSeason, judge, leadApplies, localRules, matchLine,
+  type Answer, type Profile, addDays, answerKey, byTrade, checks, costs, credit, deadline, deficiencies, endOfDay, heatSeason, judge, leadApplies, localRules, matchLine,
   mergeAnswers, needsPermanentHeat, paymentStops, placesFor, planWalk, repairsFrom, sources, splitLetter,
 } from "@/engine/index";
 import { score } from "../eval/letters";
@@ -42,7 +42,7 @@ test("life-threatening items are the ones on HUD's Table 65", () => {
 
 test("every fault, local change and source points at something real", () => {
   const ids = new Set([...deficiencies, ...localRules.flatMap((r) => r.adds)].map((d) => d.id));
-  for (const c of checks) { for (const f of c.faults) expect(ids.has(f.def), f.def).toBe(true); for (const programme of ["hcv", "pbv"] as const) for (const s of typeof c.source === "function" ? c.source({ ...home, programme }) : c.source ? [c.source] : []) expect(sources[s], c.id).toBeDefined(); }
+  for (const c of checks) { for (const f of c.faults) expect(ids.has(f.def), f.def).toBe(true); for (const programme of ["hcv", "pbv"] as const) for (const s of typeof c.source === "function" ? c.source({ ...home, programme }) : [c.source ?? []].flat()) expect(sources[s], c.id).toBeDefined(); }
   for (const r of localRules) { expect(sources[r.source]).toBeDefined(); for (const c of r.changes) expect(ids.has(c.def)).toBe(true); }
   expect(new Set(checks.map((c) => c.id)).size).toBe(checks.length);
   for (const [k, s] of Object.entries(sources)) { expect(s.id).toBe(k); expect(s.url).toMatch(/^https:/); }
@@ -98,6 +98,24 @@ test("a lead question says the home is old only when the owner gave the year, an
   for (const c of lead({ yearBuilt: 1965 })) for (const s of c.sources) expect(sources[s]!.publisher).toBe("Code of Federal Regulations");
   expect(sources.leadyear!.title).toContain("35.110,");
   expect(sources.leadchild!.title).toContain("35.1200,");
+});
+
+test("a studio is still asked about lead, and is told how the rule and the law treat it", () => {
+  const lead = (p: Partial<Profile>) => planWalk({ ...home, bedrooms: 0, ...p }, WINTER).flatMap((x) => x.checks).filter((c) => c.trade === "lead");
+  const child = lead({ childUnder6: true }), none = lead({ childUnder6: false, programme: "pbv" });
+  for (const some of [child, none]) { expect(new Set(some.map((c) => c.id))).toEqual(new Set(["paint-lead", "outside-paint-lead"])); for (const c of some) expect(c.sources).toContain("leadlaw"); }
+  for (const c of child) expect(c.how).toContain("the law covers them when a child under 6 lives there, or will.");
+  for (const c of none) { expect(c.how).toContain("leaves out homes without a bedroom. We ask anyway"); expect(c.how).not.toContain("child"); }
+  for (const c of lead({ bedrooms: 1 })) { expect(c.how).not.toContain("without a bedroom"); expect(c.sources).not.toContain("leadlaw"); }
+});
+
+test("a line of sources names each document, and a shared publisher once", () => {
+  expect(credit(["leadyear", "leadsize"])).toBe(`${sources.leadyear!.title}; ${sources.leadsize!.title}, Code of Federal Regulations`);
+  expect(credit(["checklist", "standards"])).toBe(`${sources.checklist!.title}, ${sources.checklist!.publisher}; ${sources.standards!.title}, ${sources.standards!.publisher}`);
+  const from = (id: string) => planWalk({ ...home, dryer: "gas", sprinklers: true, extinguisher: true }, WINTER).flatMap((x) => x.checks).find((c) => c.id === id)!.sources;
+  for (const id of ["heat", "sprinklers", "extinguisher", "window"]) expect(from(id), id).toEqual(["checklist", "standards"]);
+  for (const id of ["dryer", "water-heater-gas", "stored-fuel"]) expect(from(id), id).toEqual(["sandiego", "checklist"]);
+  expect(from("smoke-works")).toEqual(["checklist", "notice"]);
 });
 
 test("lead questions follow the year, the child and the programme", () => {
