@@ -58,7 +58,8 @@ export function assertRoom(workspaceId: string, name: string, { adding = 1, invi
 
 const stripe = () => {
   if (!billingOn()) throw new Oops(409, "Payments are not switched on yet. Your free trial goes on until they are.", "billing_off");
-  return new Stripe(env.stripeKey!);
+  // Without this the library sends Stripe the server's system details and an id it keeps in the home folder.
+  return new Stripe(env.stripeKey!, { telemetry: false });
 };
 
 export async function checkoutUrl(workspaceId: string, planId: string, email: string) {
