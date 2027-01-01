@@ -291,7 +291,13 @@ test("accounts: invite, reset, export and delete", async ({ page, browser }) => 
   await expect(theirs.getByRole("link", { name: "Maple Street", exact: true })).toBeVisible();
   await theirs.goto("/app/settings");
   await expect(theirs.getByRole("button", { name: "Delete workspace" })).toHaveCount(0);
+  await expect(theirs.getByText("An owner can change it.")).toBeVisible();
   await other.close();
+  const box = page.getByRole("combobox", { name: "Time zone" });
+  await expect(box).toHaveValue(Intl.DateTimeFormat().resolvedOptions().timeZone); // From the browser.
+  await box.selectOption({ label: "Hawaii" }); await page.getByRole("button", { name: "Save time zone" }).click(); await expect(page.getByText("Saved.")).toBeVisible();
+  await page.reload(); await expect(box).toHaveValue("Pacific/Honolulu"); await checkPage(page);
+  await page.goto("/app/history"); await expect(page.getByText("changed the time zone")).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL("**/");

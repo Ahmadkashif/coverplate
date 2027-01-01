@@ -10,6 +10,8 @@ export const id = z.string().regex(/^[\w-]{10,64}$/, "That id is not valid");
 /** A real calendar date. */
 export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a full date").refine((d) => { const t = new Date(`${d}T00:00:00Z`); return !Number.isNaN(t.getTime()) && t.toISOString().startsWith(d) && d >= "2000" && d < "2100"; }, "That date does not exist");
 const instant = z.iso.datetime({ offset: true });
+/** Not later than now, with five minutes for a phone whose clock is fast. */
+const past = instant.refine((t) => Date.parse(t) < Date.now() + 5 * 60_000, "That time is in the future");
 const yes = z.boolean();
 
 export const ProfileIn = z.object({
@@ -45,10 +47,10 @@ export const RepairChange = z.object({
 }).partial();
 
 export const LetterIn = z.object({
-  notifiedAt: instant, extendedTo: day.nullable().default(null),
+  notifiedAt: past, extendedTo: day.nullable().default(null),
   lines: z.array(z.object({ text: z.string().trim().min(1).max(500), def: z.string().refine((d) => defIds.has(d), "Unknown item").nullable(), severity: z.enum(SEVERITIES), trade: z.enum(TRADE_IDS) })).min(1, "Add at least one item from the letter").max(200),
-}).refine((l) => new Date(l.notifiedAt).getTime() < Date.now() + 86400_000, { path: ["notifiedAt"], message: "That time is in the future" });
-export const LetterChange = z.object({ notifiedAt: instant, extendedTo: day.nullable(), closed: z.boolean() }).partial();
+});
+export const LetterChange = z.object({ notifiedAt: past, extendedTo: day.nullable(), closed: z.boolean() }).partial();
 
 export const HandoverIn = z.object({ name: z.string().trim().min(1, "Give the helper's name").max(100), message: z.string().trim().max(1000).default(""), repairIds: z.array(id).min(1, "Pick at least one repair").max(300) });
 export const HelperReply = z.object({ repairId: id, done: z.boolean(), note: z.string().trim().max(1000).optional() });

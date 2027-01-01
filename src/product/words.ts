@@ -45,3 +45,5 @@ export const money = (cents: number) => (cents / 100).toLocaleString("en-US", { 
 export const madeWith = `Made with ${product.name}`;
 /** Map.groupBy, for phones that don't have it yet. */
 export function groupBy<T, K>(list: T[], key: (x: T) => K): Map<K, T[]> { const m = new Map<K, T[]>(); for (const x of list) { const k = key(x), l = m.get(k); if (l) l.push(x); else m.set(k, [x]); } return m; }
+/** When something happened, on the clock of this zone. */
+export const stamp = (at: string, zone: string) => new Date(at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: zone });
