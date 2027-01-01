@@ -18,6 +18,7 @@ const all: [string, [string, string][]][] = [
   ["Photos and reports", [
     ["Do photos show where I was?", "The app redraws each photo on your phone before sending it, which leaves out the location your phone stored."],
     ["Why can't I remove this photo?", "Photos of a repair marked as done stay with it as proof, even when you delete the walk. An owner can remove one for good, for example for privacy: open Done on the Repairs page and choose Remove under the photo. History shows who removed it."],
+    ["Why can't I delete this repair?", "It was marked as done once, so it and its photos from then are proof. Anyone in the workspace can open it again, but only an owner can delete it. The same goes for a letter or a home with such a repair, but anyone can put a home away. If you change the walk to fine, the repair stays and says so."],
     ["Some letters show as question marks in the PDF.", "The PDF can only write letters used in Western European languages. The page itself shows everything, so print that instead."],
   ]],
   ["Your account", [

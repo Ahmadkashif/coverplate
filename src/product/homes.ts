@@ -9,12 +9,17 @@ import { Oops } from "../server/errors.ts";
 import { deleteFile, readFile, saveFile } from "../server/files.ts";
 import { assertRoom } from "../server/plans.ts";
 import type { Scoped } from "../server/scoped.ts";
+import type { Workspace } from "../server/workspace.ts";
 import { photoDates, proofPhotos } from "./found.ts";
-import { FINE_LATER, groupBy } from "./words.ts";
+import { assertCanDelete } from "./finished.ts";
+import { FINE_LATER, groupBy, ROOM_FINE } from "./words.ts";
 import type { HandoverIn, HandoverRow, HomeRow, LetterIn, LetterRow, Pack, PhotoRow, RepairRow, WalkIn, WalkRow } from "./types.ts";
 
 /** The part of a workspace these functions need, so tests, the seed script and links can use them too. */
 export type Place = { id: string; userId: string | null; userName: string; data: Scoped; record: (action: string, subject?: string | null, before?: unknown, after?: unknown) => void };
+
+/** Someone who is signed in. What was finished once needs an owner to delete it. */
+export type Member = Place & Pick<Workspace, "role">;
 
 export const profileOf = (r: { profile: string }) => JSON.parse(r.profile) as Profile;
 export const answersOf = (w: WalkRow) => JSON.parse(w.answers) as Answer[];
@@ -42,8 +47,8 @@ export function saveWalk(ws: Place, id: string, given: z.infer<typeof WalkIn>, n
       const is = answers.find((a) => answerKey(a.placeId, a.checkId) === answerKey(old.placeId, old.checkId))!;
       if (old.by !== is.by) ws.record("answer.replaced", `${home.name}, ${old.placeId}, ${old.checkId}`, `${old.by}: ${old.state} ${old.note}`.trim(), `${is.by}: ${is.state} ${is.note}`.trim());
     }
-    // Changing an answer can't take the first photo out from under a finished repair.
-    const proof = proofPhotos(ws.data, home.id, walk), had = new Map(answersOf(walk).map((a) => [answerKey(a.placeId, a.checkId), a.photos]));
+    // Changing an answer can't take the first photo out from under a repair that is or was finished.
+    const proof = new Set([...proofPhotos(ws.data, home.id, walk), ...oldProof(ws, home.id)]), had = new Map(answersOf(walk).map((a) => [answerKey(a.placeId, a.checkId), a.photos]));
     for (const a of answers) if (a.state === "problem") a.photos = [...new Set([...(had.get(answerKey(a.placeId, a.checkId)) ?? []).filter((p) => proof.has(p)), ...a.photos])];
     const wasDone = !!walk.finished_at;
     walk = ws.data.update<WalkRow>("walk", id, { answers: JSON.stringify(answers), finished_at: given.finished ? walk.finished_at ?? now.toISOString() : null });
@@ -62,12 +67,18 @@ export function saveWalk(ws: Place, id: string, given: z.infer<typeof WalkIn>, n
 function applyWalk(ws: Place, home: HomeRow, walk: WalkRow) {
   const wanted = repairsFrom(resultOf(walk).findings);
   const known = ws.data.list<RepairRow>("repair", { where: { home_id: home.id }, limit: 10_000 });
-  const used = new Set<string>(), kept = new Set(keptPhotos(ws, home.id).map((p) => p.id));
+  const used = new Set<string>(), kept = new Set([...keptPhotos(ws, home.id).map((p) => p.id), ...oldProof(ws, home.id)]);
   for (const r of wanted) {
     const old = known.find((k) => k.key === r.key && (k.status === "open" || k.walk_id === walk.id));
     const facts = { def: r.def, item: r.item, title: r.title, fix: r.fix, severity: r.severity, places: JSON.stringify(r.places) };
-    // Its first photos have no other walk to be seen on, so they stay beside the new ones.
-    if (old && kept.size) { const first = new Map(placesOf(old).map((x) => [x.id, x.photos.filter((p) => kept.has(p))])); facts.places = JSON.stringify(r.places.map((x) => ({ ...x, photos: [...(first.get(x.id) ?? []), ...x.photos] }))); }
+    // Its first photos have no other walk to be seen on, or are proof, so they stay beside the new ones. A room that is fine now stays for its photos.
+    if (old && kept.size) {
+      const first = placesOf(old).map((x) => ({ ...x, photos: x.photos.filter((p) => kept.has(p)) })).filter((x) => x.photos.length), now = new Set(r.places.map((x) => x.id));
+      facts.places = JSON.stringify([
+        ...r.places.map((x) => ({ ...x, photos: [...new Set([...(first.find((f) => f.id === x.id)?.photos ?? []), ...x.photos])] })),
+        ...first.filter((x) => !now.has(x.id)).map((x) => ({ ...x, note: x.note.endsWith(ROOM_FINE) ? x.note : `${x.note} ${ROOM_FINE}`.trim() })),
+      ]);
+    }
     if (old) {
       used.add(old.id);
       const had = new Set(placesOf(old).map((x) => x.id)), now = ws.data.update<RepairRow>("repair", old.id, { ...facts, title: old.title, fix: old.fix });
@@ -80,7 +91,8 @@ function applyWalk(ws: Place, home: HomeRow, walk: WalkRow) {
   for (const k of known) {
     if (used.has(k.id) || k.status === "done" || !k.def || k.letter_id) continue;
     // Changed to "fine" while this same walk was being edited: it was never a repair.
-    if (k.walk_id === walk.id) { ws.data.remove("repair", k.id); continue; }
+    // If it was marked as done once it stays, with its proof, and the list says that the walk now says fine.
+    if (k.walk_id === walk.id) { if (!k.finished_at) ws.data.remove("repair", k.id); continue; }
     // Found on an earlier walk, and every place was looked at again and is fine now.
     const asking = checks.filter((c) => c.faults.some((f) => f.def === k.def)).map((c) => c.id);
     const places = placesOf(k);
@@ -125,15 +137,15 @@ export async function addPhoto(ws: Place, id: string, file: File, to: { homeId: 
   return ws.data.insert<PhotoRow>("photo", { id, home_id: to.homeId, walk_id: to.walkId, repair_id: to.repairId, file_id: saved.id, created_by: ws.userName });
 }
 /**
- * What a person may do. A photo of a finished repair stays until the repair is opened again, unless an owner asks to
- * remove that very photo, for example for privacy. Then `sure` is true, and it leaves the walk and the repair too.
+ * What a person may do. A photo that a repair had while it was marked as done is proof, also after someone opens the
+ * repair again. Only an owner can remove it, for example for privacy. While the repair is marked as done they must ask
+ * for that very photo, and `sure` is true. It leaves the walk and the repair too.
  */
-export function takePhotoOff(ws: Place & { role?: string }, id: string, sure = false) {
+export function takePhotoOff(ws: Member, id: string, sure = false) {
   const p = ws.data.get<PhotoRow>("photo", id, "That photo"), walk = p.walk_id ? ws.data.find<WalkRow>("walk", p.walk_id) : undefined;
-  if (proofPhotos(ws.data, p.home_id, walk).has(id)) {
-    if (sure && ws.role !== "owner") throw new Oops(403, "Only an owner of this workspace can remove a photo of a repair that is marked as done.", "owner_only");
-    if (!sure) throw new Oops(409, "This photo belongs to a repair that is marked as done, so it stays. To remove it, open the repair again first. An owner can also remove it from the Done list.", "repair_done");
-  }
+  const now = proofPhotos(ws.data, p.home_id, walk).has(id);
+  if (now && !sure) throw new Oops(409, "This photo belongs to a repair that is marked as done, so it stays. An owner can remove it from the Done list.", "repair_done");
+  assertCanDelete(ws, { finished_at: now ? p.created_at : p.proof_at }, "This photo is proof of a repair that was marked as done.", "remove it");
   db().transaction(() => {
     const without = <T extends { photos: string[] }>(list: T[]) => JSON.stringify(list.map((x) => ({ ...x, photos: x.photos.filter((i) => i !== id) })));
     for (const r of ws.data.list<RepairRow>("repair", { where: { home_id: p.home_id }, limit: 10_000 })) {
@@ -154,6 +166,8 @@ export const photoFile = (ws: Pick<Place, "id" | "data">, id: string) => readFil
 function removePhotos(ws: Place, where: Record<string, unknown>) {
   for (const p of ws.data.list<PhotoRow>("photo", { where, limit: 10_000 })) removePhoto(ws, p.id);
 }
+/** Photos that a repair had while it was marked as done, also when it is open again. */
+const oldProof = (ws: Place, homeId: string) => ws.data.list<PhotoRow>("photo", { where: { home_id: homeId }, limit: 100_000 }).filter((p) => p.proof_at).map((p) => p.id);
 /** First photos of finished repairs whose walk was deleted. */
 const keptPhotos = (ws: Place, homeId: string) => ws.data.list<PhotoRow>("photo", { where: { home_id: homeId, walk_id: null, repair_id: null }, limit: 10_000 });
 /** A kept photo goes with the last repair that shows it. */
@@ -163,7 +177,10 @@ function dropUnused(ws: Place, homeId: string) {
   const shown = new Set(ws.data.list<RepairRow>("repair", { where: { home_id: homeId }, limit: 10_000 }).flatMap((r) => placesOf(r).flatMap((x) => x.photos)));
   for (const p of photos) if (!shown.has(p.id)) removePhoto(ws, p.id);
 }
-export function removeHome(ws: Place, id: string) {
+export function removeHome(ws: Member, id: string) {
+  ws.data.get<HomeRow>("home", id, "That home");
+  const done = ws.data.list<RepairRow>("repair", { where: { home_id: id }, limit: 10_000 }).find((r) => r.finished_at);
+  assertCanDelete(ws, { finished_at: done?.finished_at ?? null }, "This home has repairs that were marked as done.");
   removePhotos(ws, { home_id: id });
   ws.record("home.deleted", ws.data.remove<HomeRow>("home", id, "That home").name);
 }
@@ -171,8 +188,8 @@ export function removeWalk(ws: Place, id: string) {
   const walk = ws.data.get<WalkRow>("walk", id, "That walk");
   const others = ws.data.list<WalkRow>("walk", { where: { home_id: walk.home_id }, order: "walked_on", desc: true }).filter((w) => w.id !== id && w.finished_at).map((w) => ({ id: w.id, at: w.finished_at!, repairs: repairsFrom(resultOf(w).findings) }));
   for (const r of ws.data.list<RepairRow>("repair", { where: { walk_id: id }, limit: 10_000 })) {
-    // Finished work stays as it is, with its photos. A walk that saw it while it was open takes it over.
-    if (r.status === "done") { ws.data.update("repair", r.id, { walk_id: others.find((w) => r.created_at <= w.at && w.at <= r.done_at! && w.repairs.some((x) => x.key === r.key))?.id ?? null }); continue; }
+    // Work that was finished once stays as it is, with its photos. A walk that saw it while it was open takes it over.
+    if (r.finished_at) { ws.data.update("repair", r.id, { walk_id: others.find((w) => r.created_at <= w.at && (!r.done_at || w.at <= r.done_at) && w.repairs.some((x) => x.key === r.key))?.id ?? null }); continue; }
     // Another walk found it too, so it stays and belongs to that one.
     const also = others.map((w) => ({ id: w.id, r: w.repairs.find((x) => x.key === r.key) })).find((x) => x.r);
     if (also) ws.data.update("repair", r.id, { walk_id: also.id, places: JSON.stringify(also.r!.places) });
@@ -182,14 +199,15 @@ export function removeWalk(ws: Place, id: string) {
   for (const r of ws.data.list<RepairRow>("repair", { where: { home_id: walk.home_id }, limit: 10_000 })) {
     const places = placesOf(r), here = places.flatMap((x) => x.photos).filter((p) => mine.has(p));
     if (!here.length) continue;
-    if (r.status === "done") for (const p of here) ws.data.update("photo", p, { walk_id: null, walked_on: walk.walked_on });
+    if (r.finished_at) for (const p of here) ws.data.update("photo", p, { walk_id: null, walked_on: walk.walked_on });
     else ws.data.update("repair", r.id, { places: JSON.stringify(places.map((x) => ({ ...x, photos: x.photos.filter((p) => !mine.has(p)) }))) });
   }
   removePhotos(ws, { walk_id: id });
   ws.data.remove("walk", id);
   ws.record("walk.deleted", `${ws.data.get<HomeRow>("home", walk.home_id).name}, ${walk.walked_on}`);
 }
-export function removeRepair(ws: Place, id: string) {
+export function removeRepair(ws: Member, id: string) {
+  assertCanDelete(ws, ws.data.get<RepairRow>("repair", id, "That repair"), "This repair was marked as done once.");
   removePhotos(ws, { repair_id: id });
   const r = ws.data.remove<RepairRow>("repair", id, "That repair");
   dropUnused(ws, r.home_id);
@@ -213,8 +231,11 @@ export function addLetter(ws: Place, home: HomeRow, given: z.infer<typeof Letter
     return letter;
   }).immediate();
 }
-export function removeLetter(ws: Place, id: string) {
-  for (const r of ws.data.list<RepairRow>("repair", { where: { letter_id: id }, limit: 1000 })) removePhotos(ws, { repair_id: r.id });
+export function removeLetter(ws: Member, id: string) {
+  ws.data.get<LetterRow>("letter", id, "That letter");
+  const repairs = ws.data.list<RepairRow>("repair", { where: { letter_id: id }, limit: 1000 });
+  assertCanDelete(ws, { finished_at: repairs.find((r) => r.finished_at)?.finished_at ?? null }, "This letter has repairs that were marked as done.");
+  for (const r of repairs) removePhotos(ws, { repair_id: r.id });
   const letter = ws.data.remove<LetterRow>("letter", id, "That letter");
   ws.record("letter.deleted", ws.data.get<HomeRow>("home", letter.home_id).name);
 }
@@ -255,7 +276,8 @@ export const jobPhotos = (jobs: JobView[]) => new Set(jobs.flatMap((j) => [...j.
 
 // Lists for screens
 
-export type RepairView = Omit<JobView, "address"> & { homeId: string; trade: RepairRow["trade"]; cost: number | null; doneBy: string | null; doneAt: string | null; helper: { id: string; name: string } | null; deadline: ReturnType<typeof dueOf>; fromLetter: boolean; dates: Record<string, string>; /** First photos whose walk was deleted. */ kept: string[] };
+export type RepairView = Omit<JobView, "address"> & { homeId: string; trade: RepairRow["trade"]; cost: number | null; doneBy: string | null; doneAt: string | null; helper: { id: string; name: string } | null; deadline: ReturnType<typeof dueOf>; fromLetter: boolean; dates: Record<string, string>; /** It was marked as done once. */ wasDone: boolean; /** Photos it had while it was marked as done. */ proof: string[]; /** Open again, but its walk now says that nothing is wrong. */ fineNow: boolean };
+const saysFine = (w: WalkRow | undefined, key: string) => !!w?.finished_at && !repairsFrom(resultOf(w).findings).some((x) => x.key === key);
 /** Repairs as the owner sees them, most urgent first. */
 export function repairViews(data: Scoped, homeId?: string, now = new Date()): RepairView[] {
   const homes = new Map(data.list<HomeRow>("home").map((h) => [h.id, h]));
@@ -270,7 +292,8 @@ export function repairViews(data: Scoped, homeId?: string, now = new Date()): Re
       id: r.id, title: r.title, fix: r.fix, item: r.item, severity: r.severity, done: r.status === "done", note: r.note, home: home.name, homeId: home.id, places: placesOf(r), after: (after.get(r.id) ?? []).map((p) => p.id), due: d?.due ?? null, zone: home.zone,
       trade: r.trade, cost: r.cost_cents, doneBy: r.done_by, doneAt: r.done_at, helper: r.handover_id ? { id: r.handover_id, name: helpers.get(r.handover_id) ?? "" } : null, deadline: d, fromLetter: !!r.letter_id,
       dates: photoDates([...placesOf(r).flatMap((p) => p.photos), ...(after.get(r.id) ?? []).map((p) => p.id)].map((i) => byId.get(i)).filter((p) => p !== undefined), walks, home.zone),
-      kept: placesOf(r).flatMap((p) => p.photos).filter((p) => byId.get(p)?.walk_id === null),
+      wasDone: !!r.finished_at, proof: [...placesOf(r).flatMap((p) => p.photos), ...(after.get(r.id) ?? []).map((p) => p.id)].filter((p) => byId.get(p)?.proof_at),
+      fineNow: r.status === "open" && !!r.finished_at && !!r.def && saysFine(walks.get(r.walk_id ?? ""), r.key),
     };
   }).sort((a, b) => Number(!a.due) - Number(!b.due) || (a.due ?? "").localeCompare(b.due ?? "") || RANK[a.severity] - RANK[b.severity] || a.title.localeCompare(b.title));
 }

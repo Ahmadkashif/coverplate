@@ -60,9 +60,9 @@ export type LetterRow = Times & { home_id: string; notified_at: string; extended
 export type HandoverRow = Times & { name: string; message: string };
 export type RepairRow = Times & {
   home_id: string; walk_id: string | null; letter_id: string | null; handover_id: string | null; key: string; def: string | null; item: string; title: string; fix: string; trade: Trade; severity: Severity;
-  places: string; status: "open" | "done"; cost_cents: number | null; note: string; done_at: string | null; done_by: string | null;
+  places: string; status: "open" | "done"; cost_cents: number | null; note: string; done_at: string | null; done_by: string | null; /** The first time it was marked as done. Stays when it is opened again. */ finished_at: string | null;
 };
-export type PhotoRow = { id: string; home_id: string; walk_id: string | null; repair_id: string | null; file_id: string; /** The day of its walk, once that walk was deleted. */ walked_on: string | null; created_by: string; created_at: string };
+export type PhotoRow = { id: string; home_id: string; walk_id: string | null; repair_id: string | null; file_id: string; /** The day of its walk, once that walk was deleted. */ walked_on: string | null; /** Set on a photo that a repair had while it was marked as done. */ proof_at: string | null; created_by: string; created_at: string };
 
 /** What a phone keeps so a walk can start with no signal. */
 export type Pack = {

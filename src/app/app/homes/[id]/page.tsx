@@ -7,6 +7,7 @@ import { AddRepair, DoneList, RepairList } from "@/client/repairs";
 import { paymentStops } from "@/engine/deadlines";
 import { localRules } from "@/engine/data/local";
 import { sources } from "@/engine/data/sources";
+import { askOwner } from "@/product/finished";
 import { repairViews, today } from "@/product/homes";
 import type { HomeRow, LetterRow, PhotoRow, WalkRow } from "@/product/types";
 import { niceDate, niceTime } from "@/product/words";
@@ -22,10 +23,10 @@ export default async function Page({ params }: PageProps<"/app/homes/[id]">) {
   const from = new Map(ws.data.list<PhotoRow>("photo", { where: { home_id: id }, limit: 100_000 }).map((p) => [p.id, p.walk_id]));
   /** What deleting a walk leaves behind. */
   const stays = (walk: string) => {
-    const n = repairs.filter((r) => r.done && r.places.some((p) => p.photos.some((x) => from.get(x) === walk))).length;
-    return n ? ` ${n} ${n === 1 ? "repair" : "repairs"} marked as done ${n === 1 ? "keeps its" : "keep their"} photos from this walk. Those go when you delete the repair or this home.` : "";
+    const n = repairs.filter((r) => r.wasDone && r.places.some((p) => p.photos.some((x) => from.get(x) === walk))).length;
+    return n ? ` ${n} ${n === 1 ? "repair that was" : "repairs that were"} marked as done ${n === 1 ? "stays, with its" : "stay, with their"} photos from this walk. Those go when an owner deletes the repair, or this home.` : "";
   };
-  const t = today(home.zone), going = walks.find((w) => !w.finished_at);
+  const finished = repairs.filter((r) => r.wasDone).length, ask = ws.role === "owner" ? null : askOwner(ws), t = today(home.zone), going = walks.find((w) => !w.finished_at);
   return (
     <>
       <p><Link href="/app">All homes</Link></p>
@@ -42,13 +43,13 @@ export default async function Page({ params }: PageProps<"/app/homes/[id]">) {
             <p>You were told on {niceTime(l.notified_at, home.zone)}. {mine.length} {mine.length === 1 ? "item" : "items"}, {mine.filter((r) => r.done).length} done.{l.closed_at && " Closed, because the home passed."}</p>
             {!l.closed_at && last && <><p>The next repair is due <strong>{niceTime(last, home.zone)}</strong>. {stops ? `If it's late, payments stop from ${niceDate(stops)}, under ${rules.name}'s rules.` : "If it's late, the housing authority must stop its rent payments. Ask it from which day."} Send proof of each repair before the deadline.</p>
               <p className="quiet">From <a href={sources.remedies!.url}>{sources.remedies!.title}</a>{rules.id !== "hud" && <> and <a href={sources[rules.source]!.url}>{rules.name}</a></>}. If your letter gives other dates, follow the letter.</p></>}
-            <LetterActions letter={{ id: l.id, notifiedAt: l.notified_at, extendedTo: l.extended_to, closed: !!l.closed_at }} zone={home.zone} />
+            <LetterActions letter={{ id: l.id, notifiedAt: l.notified_at, extendedTo: l.extended_to, closed: !!l.closed_at }} zone={home.zone} done={mine.filter((r) => r.wasDone).length} ask={ask} />
           </section>
         );
       })}
 
       <section aria-labelledby="rep"><h2 id="rep">Repairs</h2>
-        {open.length ? <RepairList repairs={open} /> : <p>{walks.some((w) => w.finished_at) || letters.length ? "Nothing left to repair." : "Nothing yet. Walk the home, or add the inspector's letter, and the repairs appear here."}</p>}
+        {open.length ? <RepairList repairs={open} ask={ask} /> : <p>{walks.some((w) => w.finished_at) || letters.length ? "Nothing left to repair." : "Nothing yet. Walk the home, or add the inspector's letter, and the repairs appear here."}</p>}
         <DoneList repairs={repairs.filter((r) => r.done)} owner={ws.role === "owner"} />
         <AddRepair homeId={id} />
       </section>
@@ -57,7 +58,7 @@ export default async function Page({ params }: PageProps<"/app/homes/[id]">) {
         {walks.length ? <ul className="plans plate">{walks.map((w) => <li key={w.id}><span>{niceDate(w.walked_on)}, {w.started_by}{!w.finished_at && ", not finished"}</span><span className="acts"><Link href={`/app/walks/${w.id}`}>Photo report</Link> <Do path={`/api/walks/${w.id}`} method="DELETE" confirm={`Delete this walk, its photos and any repairs still open from it?${stays(w.id)}`}>Delete</Do></span></li>)}</ul> : <p>No walks yet.</p>}
       </section>
       <details><summary>Put away or delete this home</summary><p>Putting it away hides it and frees a place in your plan. Deleting it removes its walks, photos and repairs for good.</p>
-        <p className="acts"><Do path={`/api/homes/${id}`} method="PATCH" body={{ archived: !home.archived_at }}>{home.archived_at ? "Bring back" : "Put away"}</Do> <Do path={`/api/homes/${id}`} method="DELETE" confirm={`Delete ${home.name} and everything in it?`} then="/app">Delete home</Do></p></details>
+        <p className="acts"><Do path={`/api/homes/${id}`} method="PATCH" body={{ archived: !home.archived_at }}>{home.archived_at ? "Bring back" : "Put away"}</Do> {(!finished || !ask) && <Do path={`/api/homes/${id}`} method="DELETE" confirm={`Delete ${home.name} and everything in it?${finished ? ` ${finished} ${finished === 1 ? "repair was" : "repairs were"} marked as done. The photos that prove it go too.` : ""}`} then="/app">Delete home</Do>}</p>{finished > 0 && ask && <p className="quiet">This home has repairs that were marked as done. {ask} You can put it away.</p>}</details>
     </>
   );
 }
