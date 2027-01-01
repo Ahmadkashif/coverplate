@@ -1,6 +1,5 @@
 // What a helper sees: only the repairs they were handed. No prices, no other homes, no account.
-import type { Metadata } from "next";
-import { Brand } from "@/client/icons";
+import { quiet } from "@/client/quiet";
 import { HelperJob } from "@/client/repairs";
 import { jobsFor } from "@/product/homes";
 import type { HandoverRow } from "@/product/types";
@@ -8,14 +7,14 @@ import { groupBy, niceTime } from "@/product/words";
 import { pageShare } from "@/server/page";
 import { scoped } from "@/server/scoped";
 
-export const metadata: Metadata = { title: "Repairs for you", robots: "noindex" };
+// The helper needs the address, but not to know that the home is let with a voucher. So nothing here names us.
+export const metadata = quiet("A list for you");
 export default async function Page({ params }: PageProps<"/s/[token]">) {
   const { token } = await params;
   const { row, workspaceId, workspaceName } = await pageShare<HandoverRow>("handover", token);
   const jobs = jobsFor(scoped(workspaceId), row.id), left = jobs.filter((j) => !j.done).length;
   return (
     <div className="helper">
-      <Brand />
       <main>
         <h1>Repairs for {row.name}</h1>
         <p>From {workspaceName}. {jobs.length === 0 ? "Nothing is on this list now." : left ? `${left} of ${jobs.length} still to do.` : "All done. Thank you."}</p>

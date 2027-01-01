@@ -260,13 +260,15 @@ export function handOver(ws: Place, given: z.infer<typeof HandoverIn>): Handover
 
 export type JobView = { id: string; title: string; fix: string; item: string; severity: Severity; done: boolean; note: string; home: string; address: string; places: RepairPlace[]; after: string[]; due: string | null; zone: string };
 /** What a helper sees: their jobs, and nothing about money, other homes or other helpers. */
+/** Our own advice for the owner names the housing authority in a few places. A helper doesn't need to know that, so they get it without. */
+export const forHelper = (fix: string) => fix.replace("get the clearance test your housing authority asks for", "get a clearance test").replace(" Ask the housing authority about moving the tenant while the work is done.", "").replace(" HUD lists this as a note, but it prevents falls.", " It prevents falls.");
 export function jobsFor(data: Scoped, handoverId: string): JobView[] {
   const homes = new Map(data.list<HomeRow>("home").map((h) => [h.id, h]));
   const letters = new Map(data.list<LetterRow>("letter").map((l) => [l.id, l]));
   return data.list<RepairRow>("repair", { where: { handover_id: handoverId } }).filter((r) => homes.has(r.home_id)).map((r) => {
     const home = homes.get(r.home_id)!;
     return {
-      id: r.id, title: r.title, fix: r.fix, item: r.item, severity: r.severity, done: r.status === "done", note: r.note, home: home.name, address: home.address, places: placesOf(r),
+      id: r.id, title: r.title, fix: forHelper(r.fix), item: r.item, severity: r.severity, done: r.status === "done", note: r.note, home: home.name, address: home.address, places: placesOf(r),
       after: data.list<PhotoRow>("photo", { where: { repair_id: r.id } }).map((p) => p.id), due: dueOf(r, letters.get(r.letter_id ?? ""), home)?.due ?? null, zone: home.zone,
     };
   }).sort((a, b) => Number(a.done) - Number(b.done) || RANK[a.severity] - RANK[b.severity] || a.home.localeCompare(b.home));
