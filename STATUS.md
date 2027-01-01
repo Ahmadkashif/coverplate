@@ -1,6 +1,6 @@
 # Status of Coverplate, 2027-01-01
 
-141 unit and API tests and 20 browser tests pass from a clean copy. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, a backup was restored and the Docker image was built, started and asked for a sample.
+152 unit and API tests and 20 browser tests pass from a clean copy. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, a backup was restored and the Docker image was built, started and asked for a sample.
 
 | # | Criterion | State | Proof |
 |---|---|---|---|
@@ -13,6 +13,7 @@
 | 7 | Helper link, limited to its repairs. It doesn't name us or mention vouchers | passed | `share.test.ts`. `journey.spec.ts`, "walk a home with no signal" |
 | 7b | A repair that was marked as done once, its photos from then, and its letter and home need an owner to delete them | passed | `finished.test.ts`. `journey.spec.ts`, "a member can open finished work again" |
 | 8 | Letter to deadlines in the home's time zone | passed | `clock.test.ts`, `engine.test.ts`, `homes.test.ts` |
+| 8b | Each home keeps its own time zone. Everything else goes by the workspace's | passed | `today.test.ts`, `zone.test.ts`. `journey.spec.ts`, "accounts" |
 | 9 | Beats plain word matching on held-back lines | passed | 27 of 31 first against 15. See the README for the caveats |
 | 10 | Workspaces are kept apart | passed | `isolation.test.ts`, every address with an id and every method |
 | 11 | Plan limits, no pretend payments | passed | `plans.test.ts` |

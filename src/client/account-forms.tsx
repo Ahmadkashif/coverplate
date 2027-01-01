@@ -126,7 +126,7 @@ export function DeleteAccountForm() {
   );
 }
 
-type Link = { url: string; expiresAt: string; openedAt: string | null } | null;
+type Link = { url: string; ends: string; opened: string | null } | null;
 /** Makes, shows, copies, renews and switches off the link to one record. */
 export function ShareLink({ kind, id, link: first }: { kind: string; id: string; link: Link }) {
   const [link, setLink] = useState(first);
@@ -142,7 +142,7 @@ export function ShareLink({ kind, id, link: first }: { kind: string; id: string;
     <div data-part="share">
       {link
         ? <>
-          <p><code>{link.url}</code> <small>Works until {link.expiresAt.slice(0, 10)}. {link.openedAt ? `Last opened ${link.openedAt.slice(0, 10)}.` : "Not opened yet."}</small></p>
+          <p><code>{link.url}</code> <small>Works until {link.ends}. {link.opened ? `Last opened ${link.opened}.` : "Not opened yet."}</small></p>
           <p className="acts"><button type="button" className="second" onClick={copy}>Copy link</button> <button type="button" className="link" onClick={() => act("renew")}>Replace with a new link</button> <button type="button" className="link danger" onClick={() => act("stop")}>Switch off</button></p>
         </>
         : <button type="button" className="second" onClick={() => act("make")}>Make a link</button>}

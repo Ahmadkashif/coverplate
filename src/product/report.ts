@@ -74,8 +74,7 @@ export async function reportPdf(ws: Pick<Place, "id" | "data">, home: HomeRow, w
     let im = kept.get(id);
     if (!im) {
       if (!here.has(id)) im = "Photo not received yet";
-      // A copy, because Node keeps small files in one shared block of memory, and the PDF library reads that block from its start.
-      else try { const p = photoFile(ws, id), bytes = new Uint8Array(p.data); im = p.type === "image/png" ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes); } catch { im = "This photo can't be shown here. Open it in the app."; }
+      else try { const p = photoFile(ws, id); im = p.type === "image/png" ? await pdf.embedPng(p.data) : await pdf.embedJpg(p.data); } catch { im = "This photo can't be shown here. Open it in the app."; }
       kept.set(id, im);
     }
     return im;
