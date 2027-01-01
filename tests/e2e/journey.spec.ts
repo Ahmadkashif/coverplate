@@ -195,6 +195,8 @@ test("a second phone carries on the same walk", async ({ page, browser }) => {
   await expect(b.getByRole("button", { name: /^Kitchen.*All answered/ })).toBeVisible();
   await b.getByRole("button", { name: /^Bathroom/ }).click();
   await restFine(b);
+  // The page still says "Saved" from before for a moment, so wait for the new answers to be sent.
+  await expect(b.getByText("Sending to your account")).toBeVisible();
   await expect(b.getByText("Saved to your account")).toBeVisible({ timeout: 15_000 });
   await page.goto("/walk");
   await page.getByRole("button", { name: /Maple Street.*answered/ }).click();
@@ -331,6 +333,8 @@ test("the sample opens in one click, is marked, and every screen of it is access
     await expect(page.getByText("Added to your repair list:")).toBeVisible();
   }
   await expect(page.getByText("You found all 5.")).toBeVisible();
+  // The last label fades in, and half faded it has too little contrast.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished)));
   await checkPage(page);
   await page.getByRole("button", { name: "Try it with a sample home" }).first().click();
   await page.waitForURL("**/app");
