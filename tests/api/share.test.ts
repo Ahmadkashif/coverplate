@@ -106,3 +106,10 @@ test("changes are limited by link, guesses by address, and other sites can't ans
   for (let i = 0; i < 121; i++) guesses.push((await answer("A".repeat(22), repairId, one)).status);
   expect([guesses[0], guesses.at(-1)]).toEqual([404, 429]);
 });
+
+test("no advice that a helper gets says that the home is in a housing program", async () => {
+  const { readFileSync } = await import("node:fs"), { forHelper } = await import("@/product/homes");
+  const all = [...readFileSync("src/engine/data/checks.ts", "utf8").matchAll(/fix: "([^"]+)"/g)].map((m) => m[1]!), tells = /voucher|\bHUD\b|housing|inspect|NSPIRE|section 8/i;
+  expect(all.length).toBeGreaterThan(100); expect(all.filter((x) => tells.test(x))).not.toEqual([]);
+  expect(all.map(forHelper).filter((x) => tells.test(x))).toEqual([]);
+});

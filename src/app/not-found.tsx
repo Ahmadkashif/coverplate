@@ -1,2 +1,7 @@
-import { Brand } from "@/client/icons";
-export default function NotFound() { return <div className="door"><a href="/" aria-label="Coverplate home"><Brand /></a><main><h1>We can&apos;t find that page</h1><p>If someone sent you a link, it may have been switched off or replaced. Ask them for a new one.</p><p><a href="/">Go to the home page</a></p></main></div>; }
+import { quiet } from "@/client/quiet";
+
+// Next.js puts this page inside every other one, private links too. So it holds no name, no logo and no word about what we do.
+export const metadata = quiet("Page not found");
+export default function NotFound() {
+  return <div className="door"><main><h1>We can&apos;t find that page</h1><p>The link may be old or switched off. If someone sent it to you, ask them for a new one.</p><p><a href="/">Go to the home page</a></p></main></div>;
+}

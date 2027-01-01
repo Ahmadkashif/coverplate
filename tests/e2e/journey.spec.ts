@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addHome, checkPage, lastMail, linkIn, newEmail, password, restFine, signIn, signUp } from "./helpers";
+import { addHome, checkPage, lastMail, linkIn, newEmail, password, quietLink, restFine, signIn, signUp } from "./helpers";
 
 const picture = "src/product/sample/outlet.jpg";
 // Each run has its own address, so the sign-up limit does not stop the tests.
@@ -78,7 +78,8 @@ test("walk a home with no signal, then hand over the repairs and get proof back"
   expect(res!.headers()["x-robots-tag"]).toContain("noindex");
   await expect(helper.getByRole("heading", { name: "Repairs for Sam" })).toBeVisible();
   await expect.poll(() => helper.getByRole("img", { name: /^Before/ }).first().evaluate((x: HTMLImageElement) => { x.scrollIntoView(); return x.naturalWidth; })).toBeGreaterThan(100);
-  await checkPage(helper);
+  await checkPage(helper); await quietLink(helper.request, url);
+  expect(await (await helper.request.get(url)).text()).not.toMatch(/voucher|HUD|section 8|housing/i);
   await helper.getByLabel("Note for the owner").fill("New cover fitted");
   await helper.getByLabel("Add an after photo").setInputFiles(picture);
   await expect(helper.getByRole("heading", { name: "After" })).toBeVisible();
