@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Home" };
 export default async function Page({ params }: PageProps<"/app/homes/[id]">) {
   const ws = await pageWorkspace(), { id } = await params;
   const home = ws.data.find<HomeRow>("home", id) ?? notFound();
-  const walks = ws.data.list<WalkRow>("walk", { where: { home_id: id }, order: "walked_on", desc: true });
+  const walks = ws.data.list<WalkRow>("walk", { where: { home_id: id }, order: "walked_on", desc: true, added: true });
   const letters = ws.data.list<LetterRow>("letter", { where: { home_id: id }, order: "notified_at", desc: true });
   const repairs = repairViews(ws.data, id), open = repairs.filter((r) => !r.done), rules = localRules.find((r) => r.id === home.rules)!;
   const from = new Map(ws.data.list<PhotoRow>("photo", { where: { home_id: id }, limit: 100_000 }).map((p) => [p.id, p.walk_id]));

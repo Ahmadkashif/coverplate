@@ -186,7 +186,8 @@ export function removeHome(ws: Member, id: string) {
 }
 export function removeWalk(ws: Place, id: string) {
   const walk = ws.data.get<WalkRow>("walk", id, "That walk");
-  const others = ws.data.list<WalkRow>("walk", { where: { home_id: walk.home_id }, order: "walked_on", desc: true }).filter((w) => w.id !== id && w.finished_at).map((w) => ({ id: w.id, at: w.finished_at!, repairs: repairsFrom(resultOf(w).findings) }));
+  // The newest first. Of two walks on one day that is the one added last.
+  const others = ws.data.list<WalkRow>("walk", { where: { home_id: walk.home_id }, order: "walked_on", desc: true, added: true }).filter((w) => w.id !== id && w.finished_at).map((w) => ({ id: w.id, at: w.finished_at!, repairs: repairsFrom(resultOf(w).findings) }));
   for (const r of ws.data.list<RepairRow>("repair", { where: { walk_id: id }, limit: 10_000 })) {
     // Work that was finished once stays as it is, with its photos. A walk that saw it while it was open takes it over.
     if (r.finished_at) { ws.data.update("repair", r.id, { walk_id: others.find((w) => r.created_at <= w.at && (!r.done_at || w.at <= r.done_at) && w.repairs.some((x) => x.key === r.key))?.id ?? null }); continue; }
@@ -304,7 +305,7 @@ export function repairViews(data: Scoped, homeId?: string, now = new Date()): Re
 
 export type HomeCard = { home: HomeRow; open: Record<Severity, number>; next: (Deadline & { stops: string | null }) | null; dues: (Deadline & { stops: string | null })[]; lastWalk: WalkRow | undefined; walking: WalkRow | undefined };
 export function overview(ws: Pick<Place, "data">, now = new Date()): HomeCard[] {
-  const walks = ws.data.list<WalkRow>("walk", { order: "walked_on", desc: true, limit: 5000 });
+  const walks = ws.data.list<WalkRow>("walk", { order: "walked_on", desc: true, added: true, limit: 5000 });
   const repairs = ws.data.list<RepairRow>("repair", { where: { status: "open" }, limit: 10_000 });
   const letters = new Map(ws.data.list<LetterRow>("letter", { limit: 5000 }).map((l) => [l.id, l]));
   return ws.data.list<HomeRow>("home", { order: "name" }).map((home) => {

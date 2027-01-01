@@ -103,6 +103,28 @@ test("deleting one of two walks keeps a repair the other walk also found", async
   expect(await rows(p, "repair")).toMatchObject([{ id: repairId, walk_id: second, status: "open" }]);
 });
 
+test("of several walks on one day the one added last is the newest", async () => {
+  const p = await signUp(), first = await walked(p), walks: { id: string; photo: string }[] = [];
+  // Ten on one day, so that chance can't put the last one first. Only the last also found the living room.
+  for (let i = 1; i <= 10; i++) {
+    const id = uuid(), photo = uuid(), found = (photos: string[]) => oneBad(photos).map((a) => (a.checkId !== "outlets" ? a : a.placeId === "kitchen" ? { ...a, note: `Walk ${i}` } : a.placeId === "living" && i === 10 ? { ...a, state: "problem" as const, faults: ["elec.damaged"], note: "Behind the sofa" } : a));
+    await putWalk(p, id, first.homeId, found([photo])); await p.ok("POST", `/api/walks/${id}/photos`, photoForm({ id: photo }));
+    expect((await putWalk(p, id, first.homeId, found([photo]), true)).status).toBe(200); walks.push({ id, photo });
+  }
+  const last = walks[9]!, before = walks[8]!;
+  expect(overview({ data: scoped(p.ws) })[0]!.lastWalk!.id).toBe(last.id);
+  await p.ok("DELETE", `/api/walks/${first.walkId}`);
+  expect(await rows(p, "repair")).toMatchObject([{ id: first.repairId, walk_id: last.id }]);
+  const places = () => repairViews(scoped(p.ws))[0]!.places.map((x) => [x.id, x.note, x.photos]);
+  expect(places()).toEqual(expect.arrayContaining([["kitchen", "Walk 10", [last.photo]], ["living", "Behind the sofa", []]])); expect(places()).toHaveLength(2);
+  // Without the last one, the one added just before it takes over.
+  await p.ok("DELETE", `/api/walks/${last.id}`);
+  expect(places()).toEqual([["kitchen", "Walk 9", [before.photo]]]);
+  // Finished work goes to the newest walk that saw it too.
+  await p.ok("PATCH", `/api/repairs/${first.repairId}`, { done: true }); await p.ok("DELETE", `/api/walks/${before.id}`);
+  expect(await rows(p, "repair")).toMatchObject([{ walk_id: walks[7]!.id, status: "done" }]);
+}, 60_000);
+
 test("a letter starts the clocks: 24 hours, 30 days, and a later date only for the 30-day items", async () => {
   const p = await signUp(), home = await addHome(p);
   const { letter: { id } } = await p.ok("POST", `/api/homes/${home}/letters`, letter());

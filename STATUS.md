@@ -1,6 +1,6 @@
 # Status of Coverplate, 2027-01-01
 
-152 unit and API tests and 20 browser tests pass from a clean copy. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, a backup was restored and the Docker image was built, started and asked for a sample.
+153 unit and API tests and 20 browser tests pass from a clean copy. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, a backup was restored and the Docker image was built, started and asked for a sample.
 
 | # | Criterion | State | Proof |
 |---|---|---|---|
@@ -33,6 +33,10 @@ Lighthouse on the production build, on this computer, for home, pricing, checkli
 - `tests/api/isolation.test.ts`: it used the kit's example notes. It now uses homes. Nothing else changed in it.
 - `next.config.ts`: `agentRules: false`, so Next doesn't write an extra file into the folder.
 - `.env.example`, `compose.yaml`: `CONTACT_EMAIL` and the plan names.
+- `src/server/scoped.ts`: `list` can keep rows with the same value in the order they were added.
+
+## Fixed on 2027-01-01
+With several walks of one home on one day, a repair could go back to the note, rooms and photos of an older walk when a walk was deleted. The walk added last now counts as the newest, also in the lists (`homes.test.ts`, "of several walks on one day").
 
 ## Known limits
 - The rules come from a state's copy of HUD's 2024 form, checked against the April 2026 Federal Register. hud.gov refused our automated requests, so we stopped there. The owner should compare HUD's May 2026 form by hand.
