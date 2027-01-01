@@ -68,7 +68,7 @@ test("deleting a walk removes its photos and open repairs, but keeps finished wo
   expect(await rows(p, "file")).toHaveLength(1);
   expect((await p.get(`/api/photos/${two.photoId}`)).status).toBe(200);
   const r = repairViews(scoped(p.ws))[0]!;
-  expect([r.places[0]!.photos, r.dates[two.photoId], r.kept]).toEqual([[two.photoId], "Walk of December 1, 2026", [two.photoId]]);
+  expect([r.places[0]!.photos, r.dates[two.photoId], r.proof]).toEqual([[two.photoId], "Walk of December 1, 2026", [two.photoId]]);
   // It goes with the repair.
   await p.ok("DELETE", `/api/repairs/${two.repairId}`);
   expect([await rows(p, "photo"), await rows(p, "file")]).toEqual([[], []]);

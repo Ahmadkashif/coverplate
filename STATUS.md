@@ -1,6 +1,6 @@
 # Status of Coverplate, 2027-01-01
 
-132 unit and API tests and 18 browser tests pass from a clean copy. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, a backup was restored and the Docker image was built, started and asked for a sample.
+140 unit and API tests and 20 browser tests pass from a clean copy. The browser tests walk the full journey at laptop and phone size (360 pixels) on a production build. Before the last website changes, a backup was restored and the Docker image was built, started and asked for a sample.
 
 | # | Criterion | State | Proof |
 |---|---|---|---|
@@ -11,6 +11,7 @@
 | 5 | Repairs by trade and a full report that counts open and repaired findings apart | passed | `homes.test.ts`, `engine.test.ts`, `report.test.ts` |
 | 6 | PDF with photos, and each repair from before and after | passed | `report.test.ts` reads the words and pictures inside the PDF. `journey.spec.ts`, "a repair marked as done" |
 | 7 | Helper link, limited to its repairs | passed | `share.test.ts`. `journey.spec.ts`, "walk a home with no signal" |
+| 7b | A repair that was marked as done once, its photos from then, and its letter and home need an owner to delete them | passed | `finished.test.ts`. `journey.spec.ts`, "a member can open finished work again" |
 | 8 | Letter to deadlines in the home's time zone | passed | `clock.test.ts`, `engine.test.ts`, `homes.test.ts` |
 | 9 | Beats plain word matching on held-back lines | passed | 27 of 31 first against 15. See the README for the caveats |
 | 10 | Workspaces are kept apart | passed | `isolation.test.ts`, every address with an id and every method |
@@ -37,7 +38,8 @@ Lighthouse on the production build, on this computer, for home, pricing, checkli
 - The February 1, 2027 date is from the Federal Register and a copy of HUD's notice, not from hud.gov itself.
 - No inspector has reviewed the questions.
 - The day under an after photo is the day it was added. The app can't know when it was taken.
-- Deleting a walk keeps the photos of finished repairs. They go when the repair or the home is deleted, or when an owner removes one. An older backup still has them.
+- Deleting a walk keeps every repair that was marked as done once, with its photos. They go when an owner deletes the repair or removes one, or deletes the home. An older backup still has them.
+- For a repair that was done and opened again before this rule was added, the history shows it by its title. If two repairs have the same title we can't tell, so neither is protected.
 - Privacy and terms are drafts. **A lawyer must review both before launch.**
 - The name had a web search, not a trademark search.
 - Stripe and email were tested with stand-ins, not real accounts.

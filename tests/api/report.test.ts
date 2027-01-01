@@ -128,7 +128,7 @@ test("the Done list has the room, the note and the day of each photo", async () 
   expect(r.dates[after]).toMatch(/^Added [A-Z][a-z]+ \d+, \d{4}$/);
 });
 
-test("the photos of a finished repair stay until it is opened again", async () => {
+test("the photos of a finished repair stay, and only an owner can remove them once it is open again", async () => {
   const o = await signUp(), m = await join(o), { walkId, homeId, photoId, repairId } = await walked(o);
   const add = async () => (await o.ok("POST", `/api/repairs/${repairId}/photos`, photoForm())).photo.id as string;
   const after = await add(), extra = await add();
@@ -145,9 +145,9 @@ test("the photos of a finished repair stay until it is opened again", async () =
   expect(found(o, walkId).repaired[0]!.photos).toEqual([photoId]);
   await putWalk(m, walkId, homeId, allFine({ at: "2026-12-01T17:00:00.000Z" }), true);
   expect((await o.get(`/api/photos/${photoId}`)).status).toBe(200);
-  // Opened again: both can go.
+  // Opened again: they were proof, so only an owner can.
   await o.ok("PATCH", `/api/repairs/${repairId}`, { done: false });
-  for (const id of [after, photoId]) expect((await m.call("DELETE", `/api/photos/${id}`)).status).toBe(200);
+  for (const p of [m, o]) for (const id of [after, photoId]) expect((await p.call("DELETE", `/api/photos/${id}`)).status).toBe(p === m ? 403 : 200);
 });
 
 test("an owner can remove a photo of a finished repair for good, and history says so", async () => {

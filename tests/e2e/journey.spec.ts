@@ -161,7 +161,7 @@ test("a repair marked as done shows both photos in the Done list and in the repo
   await page.goto("/app"); await page.getByRole("link", { name: "Maple Street", exact: true }).click();
   const walk = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Photo report" }) });
   await walk.getByRole("button", { name: "Delete" }).click();
-  await expect(walk).toContainText("3 repairs marked as done keep their photos from this walk. Those go when you delete the repair or this home.");
+  await expect(walk).toContainText("3 repairs that were marked as done stay, with their photos from this walk. Those go when an owner deletes the repair, or this home.");
   await checkPage(page);
   await walk.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByText("No walks yet.")).toBeVisible();
@@ -240,6 +240,35 @@ test("a pasted letter becomes repairs with a countdown", async ({ page }) => {
   await checkPage(page);
   await page.goto("/app");
   await expect(page.getByText(/1 repair from the inspector's letter due by/)).toBeVisible();
+});
+
+test("a member can open finished work again, and only an owner can delete it", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await signUp(page); await addHome(page);
+  const url = page.url(), headers = { origin: new URL(url).origin }, guest = newEmail("guest");
+  const sent = await page.request.post(`/api/homes/${url.split("/").at(-1)}/letters`, { headers, data: { notifiedAt: new Date().toISOString(), extendedTo: null, lines: [{ text: "Porch rail loose", def: null, severity: "moderate", trade: "handyman" }] } });
+  expect(sent.status()).toBe(200);
+  await page.reload(); await page.getByRole("button", { name: "Mark as done" }).click(); await expect(page.getByText("Done, 1")).toBeVisible();
+  await page.goto("/app/settings"); await page.getByLabel("Email of the person to invite").fill(guest);
+  await page.getByRole("button", { name: "Invite", exact: true }).click(); await expect(page.getByText(guest)).toBeVisible();
+
+  const other = await browser.newContext(), theirs = await other.newPage();
+  await theirs.goto(linkIn(lastMail(guest))); await theirs.getByLabel("Your name").fill("Guest"); await theirs.getByLabel("Password").fill(password);
+  await theirs.getByRole("button", { name: "Create account and join" }).click(); await theirs.waitForURL("**/app");
+  await theirs.goto(url); await theirs.getByText("Done, 1").click(); await theirs.getByRole("button", { name: "Not done after all" }).click();
+  await theirs.getByRole("button", { name: "Edit" }).click();
+  await expect(theirs.getByText("This repair was marked as done once, so it and its photos from then are proof. Only an owner can delete it. Ask Owner.")).toBeVisible();
+  await expect(theirs.getByText("This letter has repairs that were marked as done. Only an owner can delete it. Ask Owner.")).toBeVisible();
+  await expect(theirs.getByRole("button", { name: /^Delete (letter|this repair)$/ })).toHaveCount(0);
+  await theirs.getByText("Put away or delete this home").click(); await expect(theirs.getByText("This home has repairs that were marked as done. Only an owner can delete it. Ask Owner. You can put it away.")).toBeVisible();
+  await expect(theirs.getByRole("button", { name: "Delete home" })).toHaveCount(0); await expect(theirs.getByRole("button", { name: "Put away", exact: true })).toBeVisible();
+  await checkPage(theirs); await other.close();
+
+  await page.goto(url); await page.getByRole("button", { name: "Delete letter" }).click(); await expect(page.getByText("1 was marked as done.", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await page.getByRole("button", { name: "Edit" }).click(); await page.getByRole("button", { name: "Delete this repair" }).click();
+  await expect(page.getByText("Delete this repair for good?")).toBeVisible(); await checkPage(page);
+  await page.getByRole("button", { name: "Yes, delete this repair" }).click(); await expect(page.getByText("Porch rail loose")).toHaveCount(0);
 });
 
 test("accounts: invite, reset, export and delete", async ({ page, browser }) => {

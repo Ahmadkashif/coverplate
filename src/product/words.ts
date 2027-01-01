@@ -35,6 +35,8 @@ export function countLine(name: string, list: { likelyFail: boolean }[]): string
 }
 export const WHO_MARKED = "The owner, or someone the owner asked, marked these repairs as done. Nobody from the housing authority has checked them.";
 /** Who closed a repair, when a later walk did. The day follows it. */
+/** Added to the note of a room that is only still listed for its photos. */
+export const ROOM_FINE = "The walk now says this room is fine.";
 export const FINE_LATER = "Fine on the walk of ";
 export const niceDate = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 export const dayAt = (at: string, zone: string) => new Date(at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: zone });
