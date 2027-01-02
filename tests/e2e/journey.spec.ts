@@ -27,11 +27,11 @@ test("walk a home with no signal, then hand over the repairs and get proof back"
   const outlet = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: /outlets, switches/i }) });
   await outlet.getByRole("button", { name: "Problem" }).click();
   await expect(outlet.getByText("Pick at least one.")).toBeVisible();
-  await outlet.getByLabel("An outlet, switch or its cover is broken").check();
+  await outlet.getByLabel("A cover is missing, a gap is wider than half an inch, or a wire shows").check();
   // Two quick taps before the phone has saved the first: both count.
-  await outlet.evaluate((li) => { const b = li.querySelectorAll<HTMLInputElement>("input[type=checkbox]"); b[1]!.click(); b[2]!.click(); });
+  await outlet.evaluate((li) => { const b = li.querySelectorAll<HTMLInputElement>("input[type=checkbox]"); b[0]!.click(); b[2]!.click(); });
   await expect(outlet.getByRole("checkbox", { checked: true })).toHaveCount(3);
-  await outlet.getByRole("checkbox").nth(1).uncheck(); await outlet.getByRole("checkbox").nth(2).uncheck();
+  await outlet.getByRole("checkbox").nth(0).uncheck(); await outlet.getByRole("checkbox").nth(2).uncheck();
   await outlet.getByLabel("Note, such as where").fill("Left of the sink");
   await outlet.getByLabel("Add a photo").setInputFiles(picture);
   await expect(outlet.getByRole("img")).toBeVisible();
@@ -57,7 +57,7 @@ test("walk a home with no signal, then hand over the repairs and get proof back"
   // The signal returns.
   await context.setOffline(false);
   await page.getByRole("link", { name: "Open the photo report" }).click({ timeout: 20_000 });
-  await expect(page.getByRole("heading", { name: "Kitchen: An outlet, switch or its cover is broken" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Kitchen: Cover is missing or broken, or a wire shows" })).toBeVisible();
   await expect(page.getByText("Left of the sink")).toBeVisible();
   const img = page.getByRole("img", { name: /photo 1/ });
   await expect.poll(() => img.evaluate((x: HTMLImageElement) => x.naturalWidth)).toBeGreaterThan(100);
@@ -202,6 +202,34 @@ test("a second phone carries on the same walk", async ({ page, browser }) => {
   await page.getByRole("button", { name: /Maple Street.*answered/ }).click();
   await expect(page.getByRole("button", { name: /^Bathroom.*All answered/ })).toBeVisible({ timeout: 15_000 });
   await second.close();
+});
+
+test("an answer we have reworded since is asked again, and a home says which standard it is walked by", async ({ page }) => {
+  await signUp(page);
+  await addHome(page);
+  const homeId = page.url().split("/").pop()!, id = crypto.randomUUID();
+  await expect(page.getByText(/^Questions follow NSPIRE/)).toBeVisible();
+  const at = new Date(Date.now() - 60_000).toISOString();
+  const res = await page.request.put(`/api/walks/${id}`, { headers: { origin: new URL(page.url()).origin }, data: { homeId, walkedOn: at.slice(0, 10), finished: false, answers: [{ placeId: "kitchen", checkId: "outlets", state: "problem", faults: ["elec.damaged"], note: "By the sink", photos: [], at, by: "Ann" }] } });
+  expect(res.status()).toBe(200);
+  await page.goto("/walk");
+  await page.getByRole("button", { name: /Maple Street.*answered/ }).click();
+  await page.getByRole("button", { name: /^Kitchen/ }).click();
+  const outlet = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: /outlets, switches/i }) });
+  await expect(outlet.getByText("You picked: An outlet, switch or its cover is broken.")).toBeVisible();
+  await checkPage(page);
+  await page.screenshot({ path: `test-results/again-${page.viewportSize()!.width}.png` });
+  // The rest can be called fine in one go. The problem isn't part of the rest.
+  await expect(page.getByText("19 of 19 left.")).toBeVisible();
+  await page.getByRole("button", { name: "The other 18 are fine" }).click();
+  await page.getByRole("button", { name: "Yes, they're fine" }).click();
+  await expect(page.getByText("1 of 19 left.")).toBeVisible();
+  await expect(outlet.getByText("You picked: An outlet, switch or its cover is broken.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /(other|last).*fine/ })).toHaveCount(0);
+  await outlet.getByLabel("A cover is missing, a gap is wider than half an inch, or a wire shows").check();
+  await expect(outlet.getByText("You picked:")).toHaveCount(0);
+  await expect(outlet.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  await expect(page.getByText("Saved to your account")).toBeVisible({ timeout: 15_000 });
 });
 
 test("signing out warns about work that isn't saved yet, and clears the phone", async ({ page, context }) => {

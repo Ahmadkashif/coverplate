@@ -4,7 +4,7 @@ Folder name: `p18-nspireready`. Port 5218, tests 5318.
 
 **Buyer.** Someone who owns or manages about 3 to 40 homes rented with housing vouchers, walks the homes themselves, and hands repairs to one or two people.
 
-**Their job today.** The housing authority sends a date. They print HUD's checklist, or remember the last inspection, walk through, write notes on paper, text photos to a handyman, and hope. If the home fails, a letter comes with clocks on it: 24 hours for some items, usually 30 days for the rest. If they miss one, the rent payments stop.
+**Their job today.** The housing authority sends a date. They print HUD's checklist, or remember the last inspection, walk through, write notes on paper, text photos to a handyman, and hope. If the home fails, a letter comes with clocks on it: 24 hours for some items, usually 30 days for the rest. If a repair is theirs to make and they miss the deadline, the rent payments stop until it's fixed, and that money doesn't come back.
 
 **Promise.** Find what is likely to fail before the inspector comes, and leave with a repair list and a photo report. We never promise that a home will pass.
 

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "How it works", description: "From ad
 const homes = [
   { name: "1-bedroom apartment", count: questionCount({ building: "multi", bedrooms: 1 }) },
   { name: "3-bedroom house, one floor, all electric", count: questionCount({ bedrooms: 3 }) },
-  { name: "3-bedroom house from 1954 with a basement and gas", count: questionCount({ bedrooms: 3, levels: 2, basement: true, fuelBurning: true, waterHeater: "gas", yearBuilt: 1954, childUnder6: true }) },
+  { name: "3-bedroom house from 1954, two floors and a basement, gas, a child under 6, no dryer and no fence", count: questionCount({ bedrooms: 3, levels: 2, basement: true, fuelBurning: true, waterHeater: "gas", yearBuilt: 1954, childUnder6: true }) },
 ];
 export default function Page() {
   const jobs = groupBy(houseSpots(), (s) => s.fault.who);

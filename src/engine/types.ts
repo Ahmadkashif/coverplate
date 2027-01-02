@@ -73,6 +73,13 @@ export type Check = {
 };
 
 export type Fault = {
+  /** What an answer stores. Left out when it is the deficiency itself. */
+  key?: string;
+  /**
+   * No longer offered. Answers saved with it keep these words, so a finished report never changes.
+   * "reworded" words still mean this deficiency, so they help to read letters. "misfiled" ones belonged to another.
+   */
+  retired?: "reworded" | "misfiled";
   say: string;
   def: string;
   fix: string;

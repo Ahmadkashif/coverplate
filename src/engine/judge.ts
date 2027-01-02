@@ -2,7 +2,7 @@
 import { titleOf } from "./data/titles.ts";
 import type { Answer, Finding, Profile, Severity } from "./types.ts";
 import { deficiencies } from "./data/deficiencies.ts";
-import { answerKey, planWalk, rulesFor } from "./plan.ts";
+import { answerKey, faultKey, planWalk, rulesFor } from "./plan.ts";
 
 export const RANK: Record<Severity, number> = { life: 0, severe: 1, moderate: 2, low: 3 };
 
@@ -36,7 +36,7 @@ export function judge(profile: Profile, answers: Answer[], date: string, localId
     for (const check of place.checks) {
       total++;
       const a = byKey.get(answerKey(place.id, check.id));
-      const picked = a?.state === "problem" ? check.faults.filter((f) => a.faults.includes(f.def)) : [];
+      const picked = a?.state === "problem" ? check.every.filter((f) => a.faults.includes(faultKey(f))) : [];
       if (!a || (a.state === "problem" && picked.length === 0)) {
         // A problem with no fault chosen is unfinished, not fine.
         open.push({ placeId: place.id, placeName: place.name, checkId: check.id, ask: check.ask });
@@ -50,7 +50,7 @@ export function judge(profile: Profile, answers: Answer[], date: string, localId
         const hud = d.severity[place.area]!;
         const severity = local.changes.find((c) => c.def === d.id && c.area === place.area)?.severity ?? hud;
         findings.push({
-          key: `${place.id}/${check.id}/${d.id}`, placeId: place.id, placeName: place.name, area: place.area, checkId: check.id,
+          key: `${place.id}/${check.id}/${faultKey(f)}`, placeId: place.id, placeName: place.name, area: place.area, checkId: check.id,
           def: d.id, item: d.item, official: d.text, say: titleOf(check.id, f), fix: f.fix, trade: f.trade ?? check.trade,
           severity, ...(severity !== hud ? { hudSeverity: hud } : {}), likelyFail: isLikelyFail(severity),
           ...(d.local || severity !== hud ? { local: local.name } : {}),

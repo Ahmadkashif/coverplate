@@ -6,14 +6,17 @@ import { Cutaway } from "@/client/cutaway";
 import { House } from "@/client/house";
 import { Outlet } from "@/client/outlet";
 import { Tag } from "@/client/tag";
+import { changeWords, SITE_ZONE } from "@/engine/change";
 import { sources } from "@/engine/data/sources";
 import { houseSpots, letterLines } from "@/product/hero";
-import { SEVERITY } from "@/product/words";
+import { today } from "@/product/homes";
+import { PAYMENTS, SEVERITY } from "@/product/words";
 import walk from "@/shots/walk.png";
 import helper from "@/shots/helper.png";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 export default function Home() {
+  const change = changeWords(today(SITE_ZONE));
   return (
     <>
       <section className="hero">
@@ -30,8 +33,8 @@ export default function Home() {
         <div>
           <p className="leaf"><span>February</span><strong>1</strong><span>2027</span></p>
           <div>
-            <h2>The checklist is changing for vouchers</h2>
-            <p>HUD&apos;s newer standard, called NSPIRE, replaces the older Housing Quality Standards for voucher homes. Housing authorities may keep using the older one only until February 1, 2027. Some have already moved. Yours can tell you its date.</p>
+            <h2>{change.title}</h2>
+            <p>{change.text}</p>
             <p className="quiet">Sources: <a href={sources.notice!.url}>HUD Notice PIH 2026-18</a>, <a href={sources.startdate!.url}>Federal Register, September 30, 2025</a> and <a href={sources.lifelist!.url}>the list of life-threatening conditions</a>.</p>
           </div>
           <p className="aside">One missing smoke alarm or one broken outlet cover can fail a home, with <strong>24 hours</strong> to fix it.</p>
@@ -66,7 +69,7 @@ export default function Home() {
           <div role="row" className="top-row"><span role="columnheader">The letter says</span><span role="columnheader">On the checklist</span><span role="columnheader">Your clock</span></div>
           {letterLines.map((l) => <div role="row" key={l.line}><span role="cell" className="typed">{l.line}</span><span role="cell">{l.item}</span><span role="cell"><Tag severity={l.severity} /> {SEVERITY[l.severity].short}</span></div>)}
         </div>
-        <p className="quiet">We wrote this letter as an example. The matches come from the product. Miss a deadline, and the housing authority must stop its rent payments until the repair is made: <a href={sources.remedies!.url}>24 CFR 982.404</a>.</p>
+        <p className="quiet">We wrote this letter as an example. The matches come from the product. {PAYMENTS} Source: <a href={sources.remedies!.url}>24 CFR 982.404</a>.</p>
       </section>
 
       <section className="last">

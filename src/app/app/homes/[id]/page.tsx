@@ -5,12 +5,13 @@ import { Do } from "@/client/account-forms";
 import { LetterActions } from "@/client/letter-actions";
 import { AddRepair, DoneList, RepairList } from "@/client/repairs";
 import { paymentStops } from "@/engine/deadlines";
+import { standardWords } from "@/engine/change";
 import { localRules } from "@/engine/data/local";
 import { sources } from "@/engine/data/sources";
 import { askOwner } from "@/product/finished";
 import { repairViews, today } from "@/product/homes";
 import type { HomeRow, LetterRow, PhotoRow, WalkRow } from "@/product/types";
-import { niceDate, niceTime } from "@/product/words";
+import { niceDate, niceTime, PAYMENTS } from "@/product/words";
 import { pageWorkspace } from "@/server/page";
 
 export const metadata: Metadata = { title: "Home" };
@@ -32,6 +33,7 @@ export default async function Page({ params }: PageProps<"/app/homes/[id]">) {
       <p><Link href="/app">All homes</Link></p>
       <h1>{home.name}</h1>
       <p>{home.address && <>{home.address}<br /></>}{home.inspection_on ? home.inspection_on >= t ? `Inspection on ${niceDate(home.inspection_on)}.` : `Last inspection date you gave: ${niceDate(home.inspection_on)}.` : "No inspection date yet."} <Link href={`/app/homes/${id}/edit`}>Change details</Link></p>
+      <p className="quiet">{rules.id !== "hud" && `${rules.name}. `}{standardWords(rules, ws.sample, t)}</p>
       {!home.archived_at && <p className="acts"><a className="button" href={going ? `/walk#${going.id}` : `/walk?home=${id}`}>{going ? "Carry on walking" : "Walk this home"}</a> <Link className="button second" href={`/app/homes/${id}/letter`}>Add an inspector&apos;s letter</Link></p>}
 
       {letters.map((l) => {
@@ -41,7 +43,7 @@ export default async function Page({ params }: PageProps<"/app/homes/[id]">) {
           <section key={l.id} className="plate" aria-label="Inspector's letter">
             <h2>Inspector&apos;s letter</h2>
             <p>You were told on {niceTime(l.notified_at, home.zone)}. {mine.length} {mine.length === 1 ? "item" : "items"}, {mine.filter((r) => r.done).length} done.{l.closed_at && " Closed, because the home passed."}</p>
-            {!l.closed_at && last && <><p>The next repair is due <strong>{niceTime(last, home.zone)}</strong>. {stops ? `If it's late, payments stop from ${niceDate(stops)}, under ${rules.name}'s rules.` : "If it's late, the housing authority must stop its rent payments. Ask it from which day."} Send proof of each repair before the deadline.</p>
+            {!l.closed_at && last && <><p>The next repair is due <strong>{niceTime(last, home.zone)}</strong>. {PAYMENTS} {stops ? `Under ${rules.name}'s rules, payments would stop from ${niceDate(stops)}.` : "Ask it from which day."} Send proof of each repair before the deadline.</p>
               <p className="quiet">From <a href={sources.remedies!.url}>{sources.remedies!.title}</a>{rules.id !== "hud" && <> and <a href={sources[rules.source]!.url}>{rules.name}</a></>}. If your letter gives other dates, follow the letter.</p></>}
             <LetterActions letter={{ id: l.id, notifiedAt: l.notified_at, extendedTo: l.extended_to, closed: !!l.closed_at }} zone={home.zone} done={mine.filter((r) => r.wasDone).length} ask={ask} />
           </section>

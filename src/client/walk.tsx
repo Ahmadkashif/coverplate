@@ -3,7 +3,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { localDate } from "@/engine/deadlines";
 import { credit } from "@/engine/data/sources";
 import { judge } from "@/engine/judge";
-import { answerKey, type PlannedCheck, type PlannedPlace, planWalk } from "@/engine/plan";
+import { answerKey, faultKey, type PlannedCheck, type PlannedPlace, planWalk } from "@/engine/plan";
 import { byTrade, repairsFrom } from "@/engine/repairs";
 import type { Answer } from "@/engine/types";
 import type { Pack } from "@/product/types";
@@ -102,8 +102,9 @@ type Given = Partial<Answer> | ((old: Pick<Answer, "faults" | "photos">) => Part
 const useWalk = (walk: LocalWalk) => useMemo(() => {
   const places = planWalk(walk.profile, walk.walkedOn, walk.rules);
   const answers = new Map(walk.answers.map((a) => [answerKey(a.placeId, a.checkId), a]));
-  const done = (a: Answer | undefined) => !!a && (a.state !== "problem" || a.faults.length > 0);
-  return { places, answers, left: (p: PlannedPlace) => p.checks.filter((c) => !done(answers.get(answerKey(p.id, c.id)))) };
+  // An answer we have reworded since is asked again while the walk is still open. Until then the old one counts.
+  const done = (c: PlannedCheck, a: Answer | undefined) => !!a && (a.state !== "problem" || c.faults.some((f) => a.faults.includes(faultKey(f))));
+  return { places, answers, left: (p: PlannedPlace) => p.checks.filter((c) => !done(c, answers.get(answerKey(p.id, c.id)))) };
 }, [walk]);
 
 function Room({ walk, placeId, user, change, soon, fail }: { walk: LocalWalk; placeId: string; user: string; change: (fn: (w: LocalWalk) => void) => Promise<void>; soon: () => void; fail: (m: string) => void }) {
@@ -126,6 +127,8 @@ function Room({ walk, placeId, user, change, soon, fail }: { walk: LocalWalk; pl
     </>
   );
   const open = left(place);
+  // A question marked as a problem still waits for what is wrong. Saying that the rest is fine never covers it.
+  const blank = open.filter((c) => answers.get(answerKey(place.id, c.id))?.state !== "problem");
   return (
     <>
       <p><button type="button" className="link" onClick={() => go(walk.id)}>All rooms</button></p>
@@ -133,9 +136,9 @@ function Room({ walk, placeId, user, change, soon, fail }: { walk: LocalWalk; pl
       <p>{open.length === 0 ? "All answered here." : `${open.length} of ${place.checks.length} left.`}</p>
       <ol className="checks">{place.checks.map((c) => <Item key={c.id} c={c} a={answers.get(answerKey(place.id, c.id))} set={(x) => set(c, x)} walk={walk} soon={soon} fail={fail} />)}</ol>
       <div className="bar">
-        {open.length > 0 && (sure
-          ? <span role="group" aria-label="Mark the rest as fine"><strong>Did you look at {open.length === 1 ? "it" : `all ${open.length}`}?</strong> <button type="button" onClick={() => { setSure(false); void change((w) => { const t = new Date().toISOString(); for (const c of open) w.answers = [...w.answers.filter((a) => !(a.placeId === place.id && a.checkId === c.id)), { placeId: place.id, checkId: c.id, state: "ok", faults: [], note: "", photos: [], at: t, by: user }]; }); }}>Yes, {open.length === 1 ? "it's" : "they're"} fine</button> <button type="button" className="second" onClick={() => setSure(false)}>Not yet</button></span>
-          : <button type="button" className="second" onClick={() => setSure(true)}>{open.length === 1 ? "The last one is fine" : `The other ${open.length} are fine`}</button>)}
+        {blank.length > 0 && (sure
+          ? <span role="group" aria-label="Mark the rest as fine"><strong>Did you look at {blank.length === 1 ? "it" : `all ${blank.length}`}?</strong> <button type="button" onClick={() => { setSure(false); void change((w) => { const t = new Date().toISOString(); for (const c of blank) w.answers = [...w.answers.filter((a) => !(a.placeId === place.id && a.checkId === c.id)), { placeId: place.id, checkId: c.id, state: "ok", faults: [], note: "", photos: [], at: t, by: user }]; }); }}>Yes, {blank.length === 1 ? "it's" : "they're"} fine</button> <button type="button" className="second" onClick={() => setSure(false)}>Not yet</button></span>
+          : <button type="button" className="second" onClick={() => setSure(true)}>{blank.length === 1 ? "The last one is fine" : `The other ${blank.length} are fine`}</button>)}
         {!sure && <button type="button" onClick={() => go(next ? `${walk.id}/${next.id}` : `${walk.id}/done`)}>{next ? `Next: ${next.name}` : "See what you found"}</button>}
       </div>
     </>
@@ -145,12 +148,12 @@ function Room({ walk, placeId, user, change, soon, fail }: { walk: LocalWalk; pl
 function Item({ c, a, set, walk, soon, fail }: { c: PlannedCheck; a?: Answer; set: (x: Given) => Promise<void>; walk: LocalWalk; soon: () => void; fail: (m: string) => void }) {
   const [note, setNote] = useState(a?.note ?? "");
   const [busy, setBusy] = useState(false);
-  const q = `q-${c.id}`;
+  const q = `q-${c.id}`, retired = new Set(c.every.filter((f) => f.retired).map(faultKey)), before = c.every.filter((f) => f.retired && a?.faults.includes(faultKey(f)));
   const saveNote = useRef(() => {});
   saveNote.current = () => { if (a && note !== a.note) void set({ note }); };
   // A phone can be locked mid-sentence, so a note is saved when typing pauses, not only when leaving the box.
   useEffect(() => { const t = setTimeout(() => saveNote.current(), 700); return () => clearTimeout(t); }, [note]);
-  const pick = (state: Answer["state"]) => set({ state, ...(state !== "problem" && { faults: [] }), ...(state === "problem" && c.faults.length === 1 && { faults: [c.faults[0]!.def] }) });
+  const pick = (state: Answer["state"]) => set({ state, ...(state !== "problem" && { faults: [] }), ...(state === "problem" && c.faults.length === 1 && { faults: [faultKey(c.faults[0]!)] }) });
   const photo = async (files: FileList | null) => {
     if (!files?.length) return;
     setBusy(true);
@@ -167,7 +170,7 @@ function Item({ c, a, set, walk, soon, fail }: { c: PlannedCheck; a?: Answer; se
       <details><summary>How to check</summary><p>{c.how}</p>{c.sources.length > 0 && <p className="quiet">From: {credit(c.sources)}.</p>}</details>
       <div role="group" aria-labelledby={q} className="choices">{choice("ok", "Fine")}{choice("problem", "Problem")}{choice("none", "Not here")}{choice("cant", "Can't check")}</div>
       {a && (a.state === "problem" || a.state === "cant") && <div className="more">
-        {a.state === "problem" && <fieldset><legend>What's wrong?{a.faults.length === 0 && <strong> Pick at least one.</strong>}</legend>{c.faults.map((f) => <label key={f.def} className="tick"><input type="checkbox" checked={a.faults.includes(f.def)} onChange={(e) => { const on = e.target.checked; void set((old) => ({ faults: [...old.faults.filter((x) => x !== f.def), ...(on ? [f.def] : [])] })); }} /> <span>{f.say}</span></label>)}</fieldset>}
+        {a.state === "problem" && <fieldset><legend>What's wrong?{a.faults.length === 0 && <strong> Pick at least one.</strong>}</legend>{before.length > 0 && <p>You picked: {before.map((f) => f.say).join("; ")}. We have made the answers more exact since then. Please pick again.</p>}{c.faults.map((f) => <label key={faultKey(f)} className="tick"><input type="checkbox" checked={a.faults.includes(faultKey(f))} onChange={(e) => { const on = e.target.checked; void set((old) => ({ faults: [...old.faults.filter((x) => x !== faultKey(f) && (!on || !retired.has(x))), ...(on ? [faultKey(f)] : [])] })); }} /> <span>{f.say}</span></label>)}</fieldset>}
         <p data-part="field"><label htmlFor={`n-${q}`}>Note{a.state === "cant" ? ", such as why" : ", such as where"}</label><textarea id={`n-${q}`} rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => saveNote.current()} /></p>
         {c.photo && <p className="quiet">{c.photo}</p>}
         {a.photos.length > 0 && <ul className="shots">{a.photos.map((id, i) => <li key={id}><Shot id={id} label={`Photo ${i + 1} of: ${c.ask}`} /><button type="button" className="link" onClick={async () => { await set((old) => ({ photos: old.photos.filter((x) => x !== id) })); const p = await local.photo(id); if (p && !p.sent) await local.dropPhoto(id); }}>Remove photo {i + 1}</button></li>)}</ul>}

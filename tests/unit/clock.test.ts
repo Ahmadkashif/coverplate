@@ -46,7 +46,7 @@ test("every item has a trade, and it is the one its question names", () => {
 });
 
 test("a fault makes sense away from its question", () => {
-  const defs = new Set(checks.flatMap((c) => c.faults.map((f) => `${c.id}/${f.def}`)));
+  const defs = new Set(checks.flatMap((c) => c.faults.map((f) => `${c.id}/${f.key ?? f.def}`)));
   for (const [check, row] of Object.entries(titles)) for (const def of Object.keys(row)) expect(defs.has(`${check}/${def}`), `${check}/${def}`).toBe(true);
   for (const c of checks) for (const f of c.faults) { const t = titleOf(c.id, f); expect(t, `${c.id}: ${t}`).not.toMatch(/^(it|its|it's|one|the (pipe|door|valve|surface|number|duct|flue|tag|needle)|there isn't one|no sound|cracks|something leaks)\b(?! stove)/i); expect(t.length).toBeLessThan(90); }
 });

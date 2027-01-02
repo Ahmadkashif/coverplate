@@ -3,7 +3,7 @@
 Checked on 2026-12-31. "Opened" means we read the page. "Search only" means we saw a search summary and didn't open the page, because hud.gov refused our automated requests and we stopped there.
 
 ## Why now
-Housing authorities may keep using the older Housing Quality Standards for vouchers only until **February 1, 2027**. After that they must use HUD's newer NSPIRE standard. Some have already moved: RIHousing says November 2025.
+As of January 2, 2027: housing authorities may keep using the older Housing Quality Standards for vouchers only until **February 1, 2027**. After that they must use HUD's newer NSPIRE standard. Some have already moved: RIHousing says November 2025.
 - [HUD Notice PIH 2026-18](https://www.glassborohousing.org/assets/PIH-2026-18.pdf), July 15, 2026, in a copy on a housing authority's site. Opened.
 - [90 FR 46911](https://www.govinfo.gov/content/pkg/FR-2025-09-30/html/2025-19070.htm), September 30, 2025. Opened. Both give the same date.
 - [RIHousing for landlords](https://www.rihousing.com/wp-content/uploads/2026/05/HCVP-NSPIRE-Inspections-for-Landlords.pdf), May 2026. Opened.

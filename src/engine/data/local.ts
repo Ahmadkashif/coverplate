@@ -16,7 +16,10 @@ export type LocalRules = {
   stop: "first-of-next-month" | "ask";
   /** Days without a pass before the contract ends, if the document says. */
   endsAfterDays: number | null;
-  says: string[];
+  /** A sentence that changes on a day is written both ways. */
+  says: (string | { from: string; before: string; after: string })[];
+  /** Its own document says that it already inspects by NSPIRE. */
+  moved?: true;
 };
 
 export const localRules: LocalRules[] = [
@@ -58,7 +61,7 @@ export const localRules: LocalRules[] = [
     ],
   },
   {
-    id: "rhode-island", name: "RIHousing", place: "Rhode Island", source: "rhodeisland",
+    id: "rhode-island", name: "RIHousing", place: "Rhode Island", source: "rhodeisland", moved: true,
     changes: [], adds: [], stop: "first-of-next-month", endsAfterDays: 90,
     says: [
       "Payments stop from the month after the repair deadline and are not paid back.",
@@ -70,7 +73,7 @@ export const localRules: LocalRules[] = [
     id: "san-diego", name: "San Diego Housing Commission", place: "City of San Diego, California", source: "sandiego", also: "sandiegodate",
     changes: [], adds: [], stop: "ask", endsAfterDays: 60,
     says: [
-      "Moves to the new standard on February 1, 2027.",
+      { from: "2027-02-01", before: "Moves to the new standard on February 1, 2027.", after: "Has used the new standard since February 1, 2027." },
       "Its landlord guide asks for window screens with no damage over 1 inch, and handrails between 28 and 42 inches high on any run of 4 or more steps.",
     ],
   },

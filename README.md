@@ -44,7 +44,7 @@ The phone walk needs https to work with no signal, because browsers only allow o
 
 ## How it works
 
-- `src/engine/` holds the rules and has no framework code. `data/deficiencies.ts` has 206 items with a severity for each place. `data/checks.ts` has our questions and links each fault to an item. `data/local.ts` has the differences for four housing authorities. `data/sources.ts` has each official document with its link and date.
+- `src/engine/` holds the rules and has no framework code. `data/deficiencies.ts` has 206 items with a severity for each place. `data/checks.ts` has our questions and links each fault to an item. `data/local.ts` has the differences for four housing authorities. `change.ts` has every sentence that changes on February 1, 2027, both ways. `data/sources.ts` has each official document with its link and date.
 - `src/product/` stores homes, walks, repairs and letters, and makes the PDF.
 - `src/client/offline.ts` keeps homes, answers and photos on the phone and sends them when there is a signal. `public/sw.js` keeps the walk page itself.
 - `src/server/` is the shared account and workspace code.
@@ -60,7 +60,7 @@ The simple way is HUD's printed form: 206 items in the order of the form. Coverp
 | 1-bedroom apartment | 160 |
 | 2-bedroom apartment | 176 |
 | 3-bedroom house, one floor, all electric | 168 |
-| 3-bedroom house from 1954, two floors and a basement, gas, a child under 6 | 202 |
+| 3-bedroom house from 1954, two floors and a basement, gas, a child under 6, no dryer and no fence | 202 |
 
 These come from `questionCount` in `src/product/hero.ts`, which also fills in the How it works page.
 
@@ -77,6 +77,7 @@ Read these with care:
 - We labelled the lines by hand before we wrote the matcher, but had read both documents when we chose its synonyms.
 - We scored the held-back lines more than once.
 - Some of the held-back Rhode Island lines nearly repeat HUD's own words, which helps both methods.
+- One held-back line is about cracked or broken outlet and switch covers. We labelled it "Outlet or switch is damaged" before we read HUD's detailed wording, which puts a cover under "Exposed electrical conductor". We left the label. Counted the other way, 26 are right first.
 - The lines come from landlord guides, not from real letters.
 
 So a person confirms every line before it becomes a repair. Run it again with `node tests/eval/letters.ts` (add `test` for the held-back lines).
@@ -84,7 +85,10 @@ So a person confirms every line before it becomes a repair. Run it again with `n
 ## Limits
 
 - The checklist comes from a state's copy of HUD's form dated September 2024, checked against the April 2026 Federal Register. HUD has a newer form dated May 2026 that we couldn't open.
+- HUD's detailed wording, with sizes and examples, was open to us only for the items from Address to GFCI, in an inspectors' workbook from July 2026. We compared those answers with it in January 2027 and reworded 14 of them. The rest follow the one-line text on HUD's form.
 - Local rules cover San Bernardino County, Sonoma County, Rhode Island and San Diego. Elsewhere it uses HUD's rules and tells you to ask your housing authority.
+- Questions follow HUD's newer standard, NSPIRE, for every home. Until February 1, 2027 a housing authority may still inspect by the older one. The page of each home says so and tells the owner to ask. The app has no questions for the older standard.
+- An open slot or wire can need an electrician, and a plain cover plate usually doesn't. The app names an electrician for both, and the repair text says which part is which. You can change who does it.
 - It covers vouchers, not public housing or multifamily scoring.
 - It doesn't judge photos.
 - "Repaired" in a report means that the owner or a helper marked it. The report says that nobody from the housing authority checked it.
