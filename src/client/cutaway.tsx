@@ -2,7 +2,7 @@
 const wall = "#f4f6ef", line = "#1b2a2f", slab = "#8d9a94", wood = "#b88a56", shade = "#d3dbd0";
 export function Cutaway() {
   return (
-    <svg viewBox="0 0 720 640" role="img" aria-label="A small house cut open. In the bedroom, the window is cracked and two wires hang where the smoke alarm was. The stair rail has come off its top bracket. In the kitchen, an outlet cover is broken. In the basement, the water heater's pipe stops too high.">
+    <svg viewBox="0 0 720 640" role="img" aria-label="A small house cut open. In the bedroom, the window is cracked and only two screw holes are left where the smoke alarm was. The stair rail has come off its top bracket. In the kitchen, an outlet cover is broken. In the basement, the water heater's pipe stops too high.">
       {/* Ground, then the shell */}
       <path d="M0 470h720v170H0z" fill="#b9ad92" /><path d="M0 470h720v10H0z" fill="#7f8f62" />
       <path d="M60 612h600v14H60z" fill={slab} />
@@ -15,11 +15,11 @@ export function Cutaway() {
       <path d="M80 326h318v140H80z" fill="#f3ead6" /><path d="M410 312h230v154H410z" fill={wall} />
       <path d="M80 480h560v132H80z" fill="#c4c8bf" /><path d="M80 520h560M80 566h560M150 480v40M290 480v40M430 480v40M570 480v40M220 520v46M360 520v46M500 520v46M150 566v46M290 566v46M430 566v46M570 566v46" stroke="#b2b7ac" strokeWidth="2" />
       <path d="M80 306h318v6H80zM80 460h560v6H80z" fill={wood} />
-      {/* Bedroom: cracked window, bed, wires where an alarm was */}
+      {/* Bedroom: cracked window, bed, two holes where an alarm was */}
       <path d="M108 194h88v84h-88z" fill="#fff" stroke={line} strokeWidth="3" /><path d="M115 201h74v32h-74zM115 239h74v32h-74z" fill="#a9cfe0" /><path d="M134 271l14-15-7-8 17-9M148 256l20 6 9 9M141 248l-15-3" fill="none" stroke="#fff" strokeWidth="2.500" /><path d="M134 271l14-15-7-8 17-9" fill="none" stroke={line} strokeWidth="1.200" />
       <path d="M102 188h9v96h-9zM193 188h9v96h-9z" fill="#c26a4e" />
       <path d="M232 266h132v26H232z" fill="#fff" /><path d="M262 262h102v22H262z" fill="#6f93b3" /><path d="M234 254h28q6 0 6 8v8h-34z" fill="#fff" stroke={shade} strokeWidth="2" /><path d="M224 236h9v70h-9zM364 262h8v44h-8zM232 290h134v8H232z" fill={wood} />
-      <ellipse cx="312" cy="178" rx="19" ry="5" fill="#fff" stroke={line} strokeWidth="2" /><path d="M308 182q-6 10 1 17M316 182q8 8 3 19" fill="none" strokeWidth="3" stroke="#b3261e" /><path d="M316 182q8 8 3 19" fill="none" strokeWidth="3" stroke={line} />
+      <ellipse cx="312" cy="178" rx="19" ry="5" fill="#eef1e8" stroke="#8b968f" strokeWidth="2" strokeDasharray="4 3" /><ellipse cx="304" cy="178" rx="2.500" ry="1.800" fill={line} /><ellipse cx="320" cy="178" rx="2.500" ry="1.800" fill={line} />
       {/* Stairs with a rail that has let go at the top */}
       <path d="M430 466v-22h28v-22h28v-22h28v-22h28v-22h28v-22h28v-22h42v154z" fill="#d9c39c" /><path d="M430 444h28v-22h28v-22h28v-22h28v-22h28v-22h28v-22h42" fill="none" stroke={wood} strokeWidth="5" />
       <path d="M441 444v-50M497 400v-50M553 356v-46" stroke={line} strokeWidth="4" /><path d="M434 396 566 288" stroke="#7b4f2c" strokeWidth="9" strokeLinecap="round" /><path d="M604 246v26M597 249h14M597 269h14" stroke={line} strokeWidth="4" /><path d="M576 280l8 9M584 268l10 4" stroke={line} strokeWidth="2.500" />

@@ -1,5 +1,5 @@
 // Turns a home's description into the places to visit and the questions to ask in each.
-import type { Check, Place, Profile } from "./types.ts";
+import type { Check, Fault, Place, Profile } from "./types.ts";
 import { checks } from "./data/checks.ts";
 import { deficiencies } from "./data/deficiencies.ts";
 import { localRules, type LocalRules } from "./data/local.ts";
@@ -35,7 +35,10 @@ export function placesFor(p: Profile): Place[] {
   return out;
 }
 
-export type PlannedCheck = Omit<Check, "faults" | "when" | "how" | "source"> & { faults: Check["faults"]; how: string; sources: string[] };
+export const faultKey = (f: Pick<Fault, "def" | "key">) => f.key ?? f.def;
+
+/** `faults` are the answers on offer. `every` also has the retired ones, to read answers saved before they were reworded. */
+export type PlannedCheck = Omit<Check, "faults" | "when" | "how" | "source"> & { faults: Fault[]; every: Fault[]; how: string; sources: string[] };
 export type PlannedPlace = Place & { checks: PlannedCheck[] };
 
 /** Only the questions that apply to this home, on this date, under this authority's rules. */
@@ -52,10 +55,11 @@ export function planWalk(p: Profile, date: string, localId = "hud"): PlannedPlac
           ...c,
           how: typeof how === "function" ? how(p) : how,
           sources: typeof source === "function" ? source(p) : [source ?? []].flat(),
-          faults: c.faults.filter((f) => (known.has(f.def) || added.has(f.def))
+          every: c.faults.filter((f) => (known.has(f.def) || added.has(f.def))
             && (!f.when || f.when(p, place, date))
             && all.get(f.def)!.severity[place.area] !== undefined),
         }))
+        .map((c) => ({ ...c, faults: c.every.filter((f) => !f.retired) }))
         .filter((c) => c.faults.length > 0),
     }))
     .filter((place) => place.checks.length > 0);

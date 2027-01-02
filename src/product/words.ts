@@ -2,6 +2,9 @@
 import type { Result, Severity } from "../engine/index.ts";
 import { product } from "../../product.config.ts";
 
+/** What a late repair costs, by 24 CFR 982.404. Every page that says it uses these words. */
+export const PAYMENTS = "If the repair is the owner's to make and the deadline passes, the housing authority must stop its rent payments until it's fixed. You don't get that money back.";
+
 export const SEVERITY: Record<Severity, { name: string; short: string; means: string; clock: string }> = {
   life: { name: "Life-threatening", short: "24 hours", means: "Fails the home. HUD gives 24 hours after the owner is told.", clock: "An inspector would give you 24 hours" },
   severe: { name: "Severe", short: "30 days", means: "Fails the home. Usually 30 days after the owner is told.", clock: "An inspector would usually give you 30 days" },

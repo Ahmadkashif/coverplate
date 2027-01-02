@@ -2,6 +2,7 @@
 import { z } from "zod";
 import type { Answer, Profile, Severity, Trade } from "../engine/types.ts";
 import { checks } from "../engine/data/checks.ts";
+import { faultKey } from "../engine/plan.ts";
 import { localRules } from "../engine/data/local.ts";
 import { deficiencies } from "../engine/data/deficiencies.ts";
 import { STATES, ZONES } from "./zones.ts";
@@ -30,9 +31,10 @@ export const HomeChange = HomeIn.partial().extend({ archived: z.boolean().option
 
 const checkIds = new Set(checks.map((c) => c.id));
 const defIds = new Set([...deficiencies, ...localRules.flatMap((r) => r.adds)].map((d) => d.id));
+const faultKeys = new Set(checks.flatMap((c) => c.faults.map(faultKey)));
 export const AnswerIn = z.object({
   placeId: z.string().regex(/^[a-z]+(-\d)?$/), checkId: z.string().refine((c) => checkIds.has(c), "Unknown question"), state: z.enum(["ok", "problem", "cant", "none"]),
-  faults: z.array(z.string().refine((d) => defIds.has(d), "Unknown item")).max(12), note: z.string().max(2000), photos: z.array(id).max(12), at: instant, by: z.string().max(100),
+  faults: z.array(z.string().refine((d) => defIds.has(d) || faultKeys.has(d), "Unknown item")).max(12), note: z.string().max(2000), photos: z.array(id).max(12), at: instant, by: z.string().max(100),
 }) satisfies z.ZodType<Answer>;
 export const WalkIn = z.object({ homeId: id, walkedOn: day, answers: z.array(AnswerIn).max(3000), finished: z.boolean() });
 

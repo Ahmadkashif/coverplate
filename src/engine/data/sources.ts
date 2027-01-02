@@ -64,6 +64,11 @@ export const sources: Record<string, Source> = {
     id: "sanbernardino", title: "NSPIRE HCV/PBV Inspection Checklist, local version", publisher: "Housing Authority of the County of San Bernardino",
     url: "https://hacsb.com/wp-content/uploads/2026/08/NSPIRE-Inspection-Checklist.pdf", date: "2026-08-12", read,
   },
+  workbook: {
+    id: "workbook", title: "NSPIRE for Housing Choice Voucher, Day 1, a workbook for inspectors", publisher: "Nan McKay & Associates",
+    url: "https://nanmckay.com/hubfs/Workbooks/7-26%20NSPIRE%20for%20HCV%20PPTs%20Day%201%20Handout.pdf", date: "2026-07-01", read: "2027-01-01",
+    note: "It prints HUD's detailed wording for items from Address to GFCI. We couldn't open HUD's own copy.",
+  },
   sonoma: {
     id: "sonoma", title: "Administrative plan, chapter 8", publisher: "Sonoma County Housing Authority",
     url: "https://sonomacounty.gov/Main%20County%20Site/Development%20Services/CDC/Divisions/Sonoma%20County%20Housing%20Authority/CH08-NSPIRE.pdf", date: "2024-10-01", read,

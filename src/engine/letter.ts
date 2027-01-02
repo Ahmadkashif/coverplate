@@ -49,7 +49,7 @@ function index(localId: string) {
   const old = cache.get(localId);
   if (old) return old;
   const said = new Map<string, string[]>();
-  for (const c of checks) for (const f of c.faults) said.set(f.def, [...(said.get(f.def) ?? []), f.say]);
+  for (const c of checks) for (const f of c.faults) if (f.retired !== "misfiled") said.set(f.def, [...(said.get(f.def) ?? []), f.say]);
   const docs = [...deficiencies, ...rulesFor(localId).adds].map((def): Doc => {
     const tf = new Map<string, number>();
     // The heading says what the thing is, so it counts more than the rest.

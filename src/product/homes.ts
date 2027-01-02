@@ -225,7 +225,7 @@ export function addLetter(ws: Place, home: HomeRow, given: z.infer<typeof Letter
     const local = new Map(rulesFor(home.rules).adds.map((d) => [d.id, d]));
     for (const l of given.lines) {
       const d = l.def ? texts.get(l.def) ?? local.get(l.def) : undefined;
-      const fix = checks.flatMap((c) => c.faults).find((f) => f.def === l.def)?.fix ?? "";
+      const fix = checks.flatMap((c) => c.faults).find((f) => f.def === l.def && !f.retired)?.fix ?? "";
       ws.data.insert("repair", { home_id: home.id, letter_id: letter.id, key: `letter|${randomUUID()}`, def: d?.id, item: d?.item ?? "", title: l.text, fix, trade: l.trade, severity: l.severity });
     }
     ws.record("letter.added", home.name, null, `${given.lines.length} items`);

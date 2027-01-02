@@ -31,14 +31,17 @@ export const checks: Check[] = [
   {
     id: "entry-sound", places: ["arrival"], trade: "handyman",
     ask: "Is the entry door whole, with a good frame and seal?",
-    how: "Look for holes right through, peeling layers and broken trim. San Diego's guide allows no gap wider than a quarter inch at the weatherstrip.",
-    source: "sandiego",
+    how: "Look for holes right through, peeling layers and broken trim. San Diego's guide allows no gap wider than a quarter inch at the weatherstrip. A door that was made without a seal doesn't need one, as long as no water gets in.",
+    source: ["sandiego", "workbook"],
     faults: [
-      { say: "A hole, split or crack goes right through", def: "entry.hole", fix: "Patch it solidly or replace the door." },
+      { retired: "reworded", say: "A hole, split or crack goes right through", def: "entry.hole", fix: "Patch it solidly or replace the door." },
+      { key: "entry.hole@2", say: "A hole or crack a quarter inch wide or more goes right through, or glass in or beside the door is broken or missing", def: "entry.hole", fix: "Patch it solidly, replace the glass or replace the door." },
       { say: "The entry door isn't an exterior-rated door", def: "local.sb.exterior-door", fix: "Fit a metal or solid core exterior door." },
-      { say: "The surface is peeling or coming apart", def: "entry.surface", fix: "Re-glue and refinish the surface, or replace the door." },
+      { retired: "reworded", say: "The surface is peeling or coming apart", def: "entry.surface", fix: "Re-glue and refinish the surface, or replace the door." },
+      { key: "entry.surface@2", say: "The surface is coming apart over 2 inches or more, or enough to weaken the door", def: "entry.surface", fix: "Re-glue and refinish the surface, or replace the door." },
       { say: "The frame, threshold or trim is damaged or missing", def: "entry.frame", fix: "Repair or replace the damaged frame, threshold or trim." },
-      { say: "The seal or weatherstrip is damaged or missing", def: "entry.seal", fix: "Fit new weatherstripping." },
+      { retired: "reworded", say: "The seal or weatherstrip is damaged or missing", def: "entry.seal", fix: "Fit new weatherstripping." },
+      { key: "entry.seal@2", say: "The seal or weatherstrip is damaged or gone, and there is a gap of a quarter inch or a sign of water", def: "entry.seal", fix: "Fit new weatherstripping." },
       { say: "A small part is broken, but the door still works", def: "entry.part-minor", fix: "Replace the broken part when you can." },
     ],
   },
@@ -60,8 +63,12 @@ export const checks: Check[] = [
   {
     id: "way-out", places: ["arrival", "hall", "shared"], trade: "you",
     ask: "Is the way out clear, from every room to the street?",
-    how: "Walk it. Exit doors, halls and stairs must not be blocked by furniture, boxes, bikes or snow.",
-    faults: [{ say: "Something blocks the way out", def: "egress.blocked", fix: "Clear the route now. Write to the tenant if the items are theirs." }],
+    how: "Walk it. Exit doors, halls and stairs must not be blocked by furniture, boxes, bikes or snow. Every exit door must open from inside without a key.",
+    source: "workbook",
+    faults: [
+      { retired: "reworded", say: "Something blocks the way out", def: "egress.blocked", fix: "Clear the route now. Write to the tenant if the items are theirs." },
+      { key: "egress.blocked@2", say: "Something blocks the way out, or an exit door needs a key from inside", def: "egress.blocked", fix: "Clear the route now. Write to the tenant if the items are theirs. Change a lock that needs a key from inside." },
+    ],
   },
 
   // Alarms
@@ -101,10 +108,13 @@ export const checks: Check[] = [
   {
     id: "outlets", places: allIndoors, trade: "electrician",
     ask: "Are all outlets, switches and covers whole, with no bare wire?",
-    how: "Look for broken or missing cover plates, burn marks, open boxes and loose wires. A hairline crack may be let go, but changing the cover settles it. Don't touch bare wire.",
+    how: "Look for missing or broken cover plates, burn marks, open boxes and loose wires. An inspector's workbook prints HUD's words: a gap wider than half an inch counts, and so does a wire that shows. A hairline crack alone isn't named there. Changing the cover settles it. Don't touch bare wire.",
+    source: "workbook",
     faults: [
-      { say: "An outlet, switch or its cover is broken", def: "elec.damaged", fix: "Replace the damaged outlet, switch or cover plate." },
-      { say: "A cover is missing, or bare wire can be reached", def: "elec.exposed", fix: "Keep people away. Turn that circuit off and have an electrician close it up." },
+      { retired: "misfiled", say: "An outlet, switch or its cover is broken", def: "elec.damaged", fix: "Replace the damaged outlet, switch or cover plate." },
+      { key: "elec.damaged@2", say: "An outlet or switch is broken or burned", def: "elec.damaged", fix: "Stop using it. Have an electrician replace the outlet or switch." },
+      { retired: "reworded", say: "A cover is missing, or bare wire can be reached", def: "elec.exposed", fix: "Keep people away. Turn that circuit off and have an electrician close it up." },
+      { key: "elec.exposed@2", say: "A cover is missing, a gap is wider than half an inch, or a wire shows", def: "elec.exposed", fix: "Keep people away and turn that circuit off. Fit a new cover plate. If a wire is bare or loose, have an electrician do it." },
       { say: "Water is touching something electrical", def: "elec.water", fix: "Turn the power off at the panel. Stop the leak, then call an electrician." },
     ],
     photo: "Show the outlet or wire. Stay clear of it.",
@@ -112,7 +122,8 @@ export const checks: Check[] = [
   {
     id: "outlet-test", places: ["living", "kitchen", "bathroom", "bedroom", "laundry", "shared"], trade: "electrician",
     ask: "Does an outlet tester show every outlet is live and wired right?",
-    how: "Plug a three-light tester, sold at any hardware store, into each outlet. The card on it tells you what the lights mean. No tester? Tap Can't check.",
+    how: "Plug a three-light tester, sold at any hardware store, into each outlet. The card on it tells you what the lights mean. An outlet with no ground is accepted when a GFCI protects it. No tester? Tap Can't check.",
+    source: "workbook",
     faults: [
       { say: "The tester shows bad wiring or no ground", def: "elec.miswired", fix: "Have an electrician correct the wiring or grounding." },
       { say: "An outlet is dead", def: "elec.dead", fix: "Check the breaker and the reset buttons first. If it is still dead, call an electrician." },
@@ -171,9 +182,11 @@ export const checks: Check[] = [
   {
     id: "ceiling", places: allIndoors, trade: "handyman",
     ask: "Is the ceiling firm, with no holes, sagging or loose pieces?",
-    how: "Look for bulges, cracks that hang, and stains that feel soft.",
+    how: "Look for bulges, cracks that hang, and stains that feel soft. A hole counts from 2 inches, or at any size when it opens to the outside.",
+    source: "workbook",
     faults: [
-      { say: "There is a hole", def: "ceiling.hole", fix: "Patch and finish the ceiling." },
+      { retired: "reworded", say: "There is a hole", def: "ceiling.hole", fix: "Patch and finish the ceiling." },
+      { key: "ceiling.hole@2", say: "There is a hole 2 inches wide or more, or one open to the outside", def: "ceiling.hole", fix: "Patch and finish the ceiling." },
       { say: "Part of the surface is loose or bulging", def: "ceiling.unstable", fix: "Take down the loose part and repair it. Look for a leak above." },
       { say: "Part of the ceiling is sagging or not doing its job", def: "ceiling.failing", fix: "Keep people out from under it. Have it repaired.", trade: "contractor" },
     ],
@@ -254,14 +267,16 @@ export const checks: Check[] = [
     how: "Try each room and closet door.",
     faults: [
       { say: "A door won't open", def: "door.wont-open", fix: "Free or rehang the door." },
-      { say: "A door has a broken or missing part", def: "door.part", fix: "Replace the part when you can." },
+      { retired: "reworded", say: "A door has a broken or missing part", def: "door.part", fix: "Replace the part when you can." },
+      { key: "door.part@2", say: "A broken or missing part stops a door working well", def: "door.part", fix: "Replace the part when you can." },
       { say: "A closet or cabinet-style door is damaged", def: "door.other-part", fix: "Repair it when you can." },
     ],
   },
   {
     id: "bedroom-out", places: ["bedroom"], trade: "you",
     ask: "Can a person get out of this bedroom through the window?",
-    how: "This applies on the third floor and below. Move furniture, window units and anything stored in front. Bars must open from inside without a key.",
+    how: "This applies on the third floor and below. A window air conditioner that is fixed in place counts as blocking it. Bars and locks must open from inside without a key. The tenant's own furniture isn't counted, but ask for a clear path.",
+    source: "workbook",
     faults: [{ say: "The window or its path is blocked", def: "egress.bedroom", fix: "Clear the window today. Remove or change bars that don't open from inside." }],
   },
 
@@ -316,7 +331,8 @@ export const checks: Check[] = [
     how: "Try every burner and the oven. All knobs and parts should be there.",
     faults: [
       { say: "There is no stove or other main cooking appliance", def: "cook.missing", fix: "Install a cooking appliance, or confirm in writing that the tenant supplies it." },
-      { say: "The stove or oven doesn't heat at all", def: "cook.no-heat", fix: "Repair or replace the appliance." },
+      { retired: "reworded", say: "The stove or oven doesn't heat at all", def: "cook.no-heat", fix: "Repair or replace the appliance." },
+      { key: "cook.no-heat@2", say: "No burner heats, or the oven doesn't", def: "cook.no-heat", fix: "Repair or replace the appliance." },
       { say: "One burner doesn't heat, but others do", def: "cook.burner", fix: "Replace the burner, element or igniter." },
       { say: "A broken or missing part makes it unsafe", def: "cook.unsafe-part", fix: "Stop using it. Replace the part or the appliance." },
       { say: "A microwave is the only way to cook, and it's damaged", def: "cook.microwave", fix: "Replace the microwave." },
@@ -351,11 +367,12 @@ export const checks: Check[] = [
   {
     id: "storage", places: ["kitchen"], trade: "handyman",
     ask: "Are there sound cabinets and a counter for storing and making food?",
-    how: "Open each door and drawer. There has to be a place to keep food and a place to prepare it.",
-    source: "condition",
+    how: "Open each door and drawer. There has to be a place to keep food and a place to prepare it. HUD counts broken cabinets, drawers or shelves once half or more are affected. For one broken door, tap Fine and add the repair to the home's list yourself.",
+    source: ["condition", "workbook"],
     faults: [
       { say: "There is nowhere to store food", def: "storage.none", fix: "Install a cabinet, shelves or a pantry." },
-      { say: "A cabinet, drawer or shelf is broken or missing", def: "storage.broken", fix: "Repair or replace it." },
+      { retired: "reworded", say: "A cabinet, drawer or shelf is broken or missing", def: "storage.broken", fix: "Repair or replace it." },
+      { key: "storage.broken@2", say: "Half or more of the cabinets, drawers or shelves are broken or missing", def: "storage.broken", fix: "Repair or replace them." },
       { say: "There is no counter or other place to prepare food", def: "prep.none", fix: "Install a counter or fixed work surface." },
       { say: "The counter is damaged so it can't be used well", def: "prep.damaged", fix: "Repair or replace the counter." },
     ],
@@ -443,10 +460,13 @@ export const checks: Check[] = [
   {
     id: "call-aid", places: ["bathroom", "bedroom"], trade: "electrician", when: (p) => p.callForAid,
     ask: "Does the call-for-help cord work and hang within 6 inches of the floor?",
-    how: "Pull it and see that it signals. It must not be tied up or behind furniture.",
+    how: "Pull it and see that it signals. It must not be tied up or behind furniture. A system with only a button needs no cord.",
+    source: "workbook",
     faults: [
-      { say: "It's blocked, tied up or too high", def: "callaid.blocked", fix: "Free the cord so it hangs to within 6 inches of the floor.", trade: "you" },
-      { say: "It doesn't signal", def: "callaid.fails", fix: "Have the system repaired today." },
+      { retired: "misfiled", say: "It's blocked, tied up or too high", def: "callaid.blocked", fix: "Free the cord so it hangs to within 6 inches of the floor.", trade: "you" },
+      { key: "callaid.blocked@2", say: "Something blocks it, or the cord ends more than 6 inches above the floor", def: "callaid.blocked", fix: "Clear the way to it, or lengthen the cord so it ends within 6 inches of the floor.", trade: "you" },
+      { retired: "reworded", say: "It doesn't signal", def: "callaid.fails", fix: "Have the system repaired today." },
+      { key: "callaid.fails@2", say: "It doesn't signal, or the cord is missing or tied up", def: "callaid.fails", fix: "Untie or replace the cord, then test it. If it still doesn't signal, have the system repaired today." },
     ],
   },
   {
@@ -714,11 +734,14 @@ export const checks: Check[] = [
   {
     id: "outside-power", places: ["outside"], trade: "electrician",
     ask: "Are the outside lights and outlets working, covered and firmly attached?",
-    how: "Switch on each light. Lift each outlet cover. Look for bare wires at the meter and at old fixtures.",
+    how: "Switch on each light. Lift each outlet cover. Look for gaps wider than half an inch, and for bare wires at the meter and at old fixtures.",
+    source: "workbook",
     faults: [
       { say: "A light is out, damaged, missing or loose", def: "light.exterior", fix: "Repair or replace the light." },
-      { say: "An outlet, switch or cover is damaged", def: "elec.damaged", fix: "Replace the damaged part today." },
-      { say: "Bare wire or metal can be touched", def: "elec.exposed", fix: "Keep people away. Turn that circuit off and have an electrician close it up." },
+      { retired: "misfiled", say: "An outlet, switch or cover is damaged", def: "elec.damaged", fix: "Replace the damaged part today." },
+      { key: "elec.damaged@2", say: "An outlet or switch is broken or burned", def: "elec.damaged", fix: "Stop using it. Have an electrician replace the outlet or switch." },
+      { retired: "reworded", say: "Bare wire or metal can be touched", def: "elec.exposed", fix: "Keep people away. Turn that circuit off and have an electrician close it up." },
+      { key: "elec.exposed@2", say: "A cover is missing, a gap is wider than half an inch, or a wire shows", def: "elec.exposed", fix: "Keep people away and turn that circuit off. Fit a new cover made for outdoors. If a wire is bare or loose, have an electrician do it." },
       { say: "An outlet is dead", def: "elec.dead", fix: "Press the GFCI reset first. If it is still dead, call an electrician." },
       { say: "A tester shows bad wiring or no ground", def: "elec.miswired", fix: "Have an electrician correct the wiring or grounding." },
     ],

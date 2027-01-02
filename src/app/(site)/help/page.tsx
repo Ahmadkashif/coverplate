@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PAYMENTS } from "@/product/words";
 export const metadata: Metadata = { title: "Help", description: "Answers about walking with no signal, photos, helpers, deadlines and your data." };
 const all: [string, [string, string][]][] = [
   ["Walking a home", [
@@ -7,11 +8,15 @@ const all: [string, [string, string][]][] = [
     ["What if the signal drops halfway?", "Keep going. The top of the page says whether your work is saved only on the phone or also in your account. Open the page again when you have a signal, and it sends the rest."],
     ["Can I clear my browser?", "Not before your work is in your account. Clearing the browser's data deletes anything saved only on the phone."],
     ["Can two people walk one home?", "Yes. Start the walk on one phone and let it save, then open it on the other. If you both answer the same question, the later answer is kept and the earlier one stays in History."],
-    ["What does \"The other 12 are fine\" do?", "It marks every question you haven't answered in that room as fine. Only use it when you have looked."],
+    ["What does \"The other 12 are fine\" do?", "It marks every question you haven't answered in that room as fine. A question you marked as a problem stays open until you say what is wrong. Only use it when you have looked."],
   ]],
   ["Repairs and deadlines", [
     ["Why do some repairs have no deadline?", "Only an inspector's notice starts a clock. Repairs you found yourself have none, so you can fix them first."],
     ["The letter gives another date.", "Follow the letter. You can enter a later date your housing authority agreed to."],
+    ["What happens if a repair is late?", `${PAYMENTS} If the tenant caused the damage, ask the housing authority who has to fix it.`],
+    ["Is a cracked outlet cover a fail?", "We read HUD's words as an inspector's workbook prints them: a missing cover, a gap wider than half an inch or a wire that shows is life-threatening. A hairline crack alone isn't named there, and inspectors differ. Changing the cover settles it."],
+    ["Who fits a new outlet cover?", "The repair list names an electrician, because a wire may be bare or loose behind it. If the only fault is the plastic plate, many owners or handymen change it with the circuit off. You can change who does a repair on the Repairs page."],
+    ["Why does an old report use other words?", "We made some answers more exact in January 2027. A finished walk keeps the words and the severity it had. An unfinished one asks you to pick again."],
     ["Can my helper see my other homes?", "No. The link shows only the repairs you picked, with the address of each home. It never shows prices. You can switch it off on the Repairs page."],
     ["I sent a link to the wrong person.", "On the Repairs page, choose Replace with a new link. The old one stops working at once."],
   ]],
